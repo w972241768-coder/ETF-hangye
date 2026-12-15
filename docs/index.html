@@ -60,6 +60,17 @@ tr:hover td{background:rgba(255,255,255,.03)}
 .svg-t{font-size:12px;color:var(--mut);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
 .svg-t b{color:var(--tx)}
 tr.active-sec td{background:rgba(88,166,255,.12)!important}
+.pen-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:10px}
+.pen-item{background:var(--card2);border:1px solid var(--bd);border-radius:8px;padding:10px 12px;cursor:pointer;transition:border-color .15s}
+.pen-item:hover{border-color:var(--blu)}
+.pen-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.st-tag{font-size:11px;padding:1px 6px;border-radius:4px;font-weight:600}
+.st-crowd{background:rgba(248,81,73,.16);color:#ff7b72;border:1px solid rgba(248,81,73,.35)}
+.st-warm{background:rgba(63,185,80,.15);color:#56d364;border:1px solid rgba(63,185,80,.35)}
+.st-fade{background:rgba(139,155,176,.14);color:#8b9bb0;border:1px solid rgba(139,155,176,.3)}
+.st-mid{background:rgba(88,166,255,.14);color:#79c0ff;border:1px solid rgba(88,166,255,.3)}
+.etf-link{display:inline-flex;align-items:center;gap:6px;margin-top:7px;padding:4px 8px;border-radius:5px;background:rgba(88,166,255,.08);border:1px solid rgba(88,166,255,.22);font-size:11px;color:var(--tx)}
+.etf-link:hover{border-color:var(--blu);text-decoration:none}
 </style>
 </head>
 <body>
@@ -74,6 +85,20 @@ tr.active-sec td{background:rgba(88,166,255,.12)!important}
 
   <div class="kpis" id="kpis"></div>
   <div class="verdict" id="verdict">正在生成行业资金与穿透率研判结论...</div>
+
+  <div class="card">
+    <div class="card-h">
+      <h2>穿透率 Top 5 · 历史分位与沪市最大 ETF 索引 <span class="mut" style="font-weight:400;font-size:12px">点击卡片联动下方曲线</span></h2>
+      <div class="tabs" id="pen-top-tabs">
+        <button class="btn on" data-pm="pen">按当前穿透率 Top 5</button>
+        <button class="btn" data-pm="pen_pct250">按 250 日分位 Top 5</button>
+      </div>
+    </div>
+    <div class="pen-grid" id="pen-top-grid"></div>
+    <div class="mut" style="font-size:11px;margin-top:8px">
+      实证提示：国家队主买宽基；2020–2026 全样本非重叠 20 日回测显示，行业资金分位 80%~95% / 95%~100% 未来 20 日相对上证超额均值分别为 -1.23% / -1.50%，故高位分位作拥挤度预警，不作为自动跟随买点。
+    </div>
+  </div>
 
   <div class="card">
     <div class="card-h">
@@ -202,7 +227,7 @@ const sgn = (v, d=2) => v == null ? '-' : (v > 0 ? '+' : '') + v.toFixed(d);
 
 let DATA = null, LIVE = {}, SEC_SORT = 'since_nt_pct', SEC_ASC = false;
 let EV_SORT = 'avg_pct_t20', EV_ASC = false, LIVE_CAT = '全部', LIVE_SORT = 'amt', LIVE_ASC = false;
-let HM_MODE = 'pct', CUR_SEC = null;
+let HM_MODE = 'pct', CUR_SEC = null, PEN_TOP_MODE = 'pen';
 
 function renderHeader(){
   const nt = DATA.nt_latest || {};
@@ -225,6 +250,46 @@ function renderHeader(){
   $('#nt-sub').textContent = `统计区间：${fmtD(nt.d)} 次日 ~ ${fmtD(DATA.asof)}（共 ${nt.days_since||1} 个交易日，点击行可切换下方曲线）`;
   $('#ev-sub').textContent = `2020 年以来共 ${nt.cluster_count||0} 个独立国家队宽基放量簇（300>100亿 或 宽基>150亿，20日去重）`;
   renderVerdict();
+  renderPenTop();
+}
+
+function getPenState(r){
+  const p = r.pen_pct250, d = r.pen_since_nt_pp ?? 0;
+  if(p != null && p >= 85) return {txt:'高位拥挤', cls:'st-crowd'};
+  if(p != null && p >= 50 && d > 0) return {txt:'温和增配', cls:'st-warm'};
+  if((p != null && p < 50) || d < 0) return {txt:'存量退潮', cls:'st-fade'};
+  return {txt:'中性观测', cls:'st-mid'};
+}
+
+function renderPenTop(){
+  const etfBySec = {};
+  (DATA.etfs||[]).forEach(e=>{ (etfBySec[e.sector_id] = etfBySec[e.sector_id]||[]).push(e); });
+  Object.values(etfBySec).forEach(arr=>arr.sort((a,b)=>b.aum-a.aum));
+  const list = [...(DATA.sectors||[])].filter(x=>x[PEN_TOP_MODE]!=null)
+    .sort((a,b)=>(b[PEN_TOP_MODE]||0)-(a[PEN_TOP_MODE]||0)).slice(0,5);
+
+  $('#pen-top-grid').innerHTML = list.map((r,i)=>{
+    const st = getPenState(r);
+    const topE = (etfBySec[r.id]||[])[0];
+    const pctW = Math.min(100, Math.max(0, r.pen_pct250||0));
+    return `<div class="pen-item" data-sid="${r.id}">
+      <div class="pen-top">
+        <span><b>#${i+1} ${r.name}</b> <span class="tag">${r.category}</span></span>
+        <span class="st-tag ${st.cls}">${st.txt}</span>
+      </div>
+      <div style="font-size:12px;margin-top:4px">
+        穿透率 <b>${r.pen!=null?r.pen.toFixed(2)+'%':'-'}</b>
+        · 250日分位 <b>${r.pen_pct250!=null?r.pen_pct250.toFixed(0)+'%':'-'}</b>
+      </div>
+      <div style="margin:4px 0"><span class="bar-bg" style="width:100%;height:5px"><span class="bar-f" style="width:${pctW}%;background:${pctW>=85?'var(--red)':'var(--blu)'}"></span></span></div>
+      <div class="mut" style="font-size:11px">进场后穿透 <span class="${cls(r.pen_since_nt_pp)}">${r.pen_since_nt_pp!=null?sgn(r.pen_since_nt_pp,2)+'pp':'-'}</span> · 进场后流入 <span class="${cls(r.since_nt_pct)}">${sgn(r.since_nt_pct)}%</span></div>
+      ${topE?`<a class="etf-link" href="https://quote.eastmoney.com/sh${topE.code}.html" target="_blank" onclick="event.stopPropagation()">龙头ETF: <b>${topE.code}</b> ${topE.name} (${topE.aum.toFixed(0)}亿) ↗</a>`:''}
+    </div>`;
+  }).join('');
+  document.querySelectorAll('#pen-top-grid .pen-item').forEach(el=>el.onclick=()=>{
+    selectSector(el.dataset.sid);
+    $('#chart-card').scrollIntoView({behavior:'smooth', block:'start'});
+  });
 }
 
 function renderVerdict(){
@@ -549,6 +614,10 @@ function bindEvents(){
   document.querySelectorAll('#hm-tabs .btn').forEach(b=>b.onclick=()=>{
     document.querySelectorAll('#hm-tabs .btn').forEach(x=>x.classList.remove('on'));
     b.classList.add('on'); HM_MODE = b.dataset.m; renderHeatmap();
+  });
+  document.querySelectorAll('#pen-top-tabs .btn').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('#pen-top-tabs .btn').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on'); PEN_TOP_MODE = b.dataset.pm; renderPenTop();
   });
   $('#btn-etfs').onclick=()=>{
     const box = $('#etf-box');
