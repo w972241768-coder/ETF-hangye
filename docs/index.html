@@ -53,6 +53,13 @@ tr:hover td{background:rgba(255,255,255,.03)}
 .tip{position:fixed;pointer-events:none;background:rgba(13,17,23,.95);border:1px solid var(--bd);border-radius:6px;padding:7px 10px;font-size:12px;color:var(--tx);z-index:99;display:none;box-shadow:0 6px 20px rgba(0,0,0,.5)}
 .note{font-size:12px;color:var(--mut);line-height:1.65;background:var(--card2);border-left:3px solid var(--yel);padding:10px 12px;border-radius:0 6px 6px 0}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.verdict{background:linear-gradient(135deg,rgba(88,166,255,.08),rgba(188,140,255,.06));border:1px solid #2b425b;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:13px;line-height:1.7}
+.verdict b{color:#fff}
+.sel{background:var(--card2);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:4px 10px;font-size:12px}
+.svg-box{background:var(--card2);border:1px solid var(--bd);border-radius:8px;padding:10px 12px}
+.svg-t{font-size:12px;color:var(--mut);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.svg-t b{color:var(--tx)}
+tr.active-sec td{background:rgba(88,166,255,.12)!important}
 </style>
 </head>
 <body>
@@ -66,6 +73,7 @@ tr:hover td{background:rgba(255,255,255,.03)}
   </div>
 
   <div class="kpis" id="kpis"></div>
+  <div class="verdict" id="verdict">正在生成行业资金与穿透率研判结论...</div>
 
   <div class="card">
     <div class="card-h">
@@ -89,22 +97,43 @@ tr:hover td{background:rgba(255,255,255,.03)}
       <h2>二、国家队进场后 · 申万行业资金跟随榜 <span class="mut" id="nt-sub" style="font-weight:400;font-size:12px"></span></h2>
       <div class="tabs">
         <button class="btn on" data-sort="since_nt_pct">按进场后占规模比</button>
+        <button class="btn" data-sort="pen">按当前穿透率</button>
+        <button class="btn" data-sort="pen_since_nt_pp">按进场后穿透变化</button>
         <button class="btn" data-sort="since_nt_nf">按进场后净流入</button>
         <button class="btn" data-sort="d1_pct">按最新单日占比</button>
-        <button class="btn" data-sort="d5_pct">按近5日占比</button>
         <button class="btn" data-sort="d20_pct">按近20日占比</button>
       </div>
     </div>
     <div class="tbl-wrap">
       <table id="tbl-sec">
         <thead><tr>
-          <th data-k="name">申万行业</th><th data-k="category">大类</th><th data-k="aum">沪市规模(亿)</th>
+          <th data-k="name">申万行业</th><th data-k="category">大类</th><th data-k="aum">沪市规模(亿)</th><th data-k="fmv">流通市值(亿)</th>
+          <th data-k="pen">穿透率(%)</th><th data-k="pen_since_nt_pp">进场后穿透(pp)</th><th data-k="pen_pct250">穿透分位</th>
           <th data-k="since_nt_nf">进场后净流入(亿)</th><th data-k="since_nt_pct">进场后占比(%)</th><th data-k="since_nt_ret">进场后涨跌(%)</th>
-          <th data-k="d1_nf">单日净流入(亿)</th><th data-k="d1_pct">单日占比(%)</th><th data-k="pct250_pct">250日分位</th>
-          <th data-k="d5_nf">近5日(亿)</th><th data-k="d20_nf">近20日(亿)</th>
+          <th data-k="d1_nf">单日净流入(亿)</th><th data-k="d5_nf">近5日(亿)</th><th data-k="d20_nf">近20日(亿)</th>
         </tr></thead>
         <tbody></tbody>
       </table>
+    </div>
+  </div>
+
+  <div class="card" id="chart-card">
+    <div class="card-h">
+      <h2>二·B、行业穿透率与累计净流入曲线（近 250 日 · 叠加国家队进场日）</h2>
+      <div class="tabs" style="align-items:center">
+        <select class="sel" id="sec-sel"></select>
+        <div class="tabs" id="sec-quick"></div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="svg-box">
+        <div class="svg-t"><span><b>图 A · 行业穿透率走势</b>（沪市 ETF 规模 ÷ 行业流通市值 %）</span><span id="c-pen-val" class="mut"></span></div>
+        <div id="svg-pen"></div>
+      </div>
+      <div class="svg-box">
+        <div class="svg-t"><span><b>图 B · 累计净流入曲线</b>（亿元，红虚线 = 国家队进场日）</span><span id="c-nf-val" class="mut"></span></div>
+        <div id="svg-nf"></div>
+      </div>
     </div>
   </div>
 
@@ -158,7 +187,7 @@ tr:hover td{background:rgba(255,255,255,.03)}
     <div class="note" style="margin-top:10px">
       <b>核心口径提醒：</b><br/>
       1. <b>盘中无法计算当日净流入</b>：上交所 T 日份额于次日公布，模块二/三/四/五的净流入均截至最近已确认份额日；模块一的盘中成交额是二级市场换手，不等于一级市场申购。<br/>
-      2. <b>为什么重点看「占规模比(%)」</b>：券商/半导体/医疗等大行业动辄数百亿规模，而煤炭/钢铁/旅游只有十亿~几十亿；用净流入除以行业期初总规模，才能公平识别小行业的大资金异动。<br/>
+      2. <b>为什么重点看「占规模比(%)」与「穿透率(%)」</b>：占规模比看短期流量弹性；穿透率（沪市 ETF 规模 ÷ 东财行业流通市值）看被动资金对板块筹码的存量占比。注意公开接口为流通市值而非自由流通市值，且不含深市 ETF，纵向看变化趋势更准确。<br/>
       3. <b>深市缺口</b>：深交所无公开日频历史份额接口，部分在深市有大盘龙头 ETF 的行业（如主要消费 159928、芯片 159995、游戏 159869 等）仅能反映其沪市代表篮子的资金流向。
     </div>
   </div>
@@ -173,7 +202,7 @@ const sgn = (v, d=2) => v == null ? '-' : (v > 0 ? '+' : '') + v.toFixed(d);
 
 let DATA = null, LIVE = {}, SEC_SORT = 'since_nt_pct', SEC_ASC = false;
 let EV_SORT = 'avg_pct_t20', EV_ASC = false, LIVE_CAT = '全部', LIVE_SORT = 'amt', LIVE_ASC = false;
-let HM_MODE = 'pct';
+let HM_MODE = 'pct', CUR_SEC = null;
 
 function renderHeader(){
   const nt = DATA.nt_latest || {};
@@ -193,8 +222,30 @@ function renderHeader(){
     <div class="kpi"><div class="lb">进场后吸金额第 1 行业</div><div class="val pos">${topNf?topNf.name:'-'}</div><div class="sm">${topNf?`净流入 ${sgn(topNf.since_nt_nf,1)}亿 · 涨跌 ${sgn(topNf.since_nt_ret)}%`:''}</div></div>
     <div class="kpi"><div class="lb">最新单日(${fmtD(DATA.asof)})领涨流入</div><div class="val ${topD1&&topD1.d1_pct>0?'pos':''}">${topD1?topD1.name:'-'}</div><div class="sm">${topD1?`单日 ${sgn(topD1.d1_pct)}% · 27行业总规模 ${totAum.toFixed(0)}亿`:''}</div></div>
   `;
-  $('#nt-sub').textContent = `统计区间：${fmtD(nt.d)} 次日 ~ ${fmtD(DATA.asof)}（共 ${nt.days_since||1} 个交易日）`;
+  $('#nt-sub').textContent = `统计区间：${fmtD(nt.d)} 次日 ~ ${fmtD(DATA.asof)}（共 ${nt.days_since||1} 个交易日，点击行可切换下方曲线）`;
   $('#ev-sub').textContent = `2020 年以来共 ${nt.cluster_count||0} 个独立国家队宽基放量簇（300>100亿 或 宽基>150亿，20日去重）`;
+  renderVerdict();
+}
+
+function renderVerdict(){
+  const secs = DATA.sectors || [];
+  const nt = DATA.nt_latest || {};
+  const byPen = [...secs].filter(x=>x.pen!=null).sort((a,b)=>b.pen - a.pen);
+  const byPenUp = [...secs].filter(x=>x.pen_since_nt_pp!=null).sort((a,b)=>b.pen_since_nt_pp - a.pen_since_nt_pp);
+  const byPct = [...secs].sort((a,b)=>b.since_nt_pct - a.since_nt_pct);
+  const sustain = secs.filter(x=>x.d5_nf>0 && x.d20_nf>0).sort((a,b)=>b.d20_pct - a.d20_pct);
+  const evBest = [...(DATA.event_study||[])].filter(x=>x.inflow_win_t20!=null).sort((a,b)=>b.inflow_win_t20 - a.inflow_win_t20);
+
+  const p1 = byPen[0], u1 = byPenUp[0], u2 = byPenUp[1];
+  const sTop = sustain.slice(0,3).map(x=>`${x.name}(近20日${sgn(x.d20_pct)}%)`).join('、');
+  const eTop = evBest.slice(0,2).map(x=>`${x.name}(T+20胜率${x.inflow_win_t20.toFixed(0)}%/超额${sgn(x.avg_ex_t20)}%)`).join('、');
+
+  $('#verdict').innerHTML = `
+    <b>当前行业资金与穿透率研判（截至 ${fmtD(DATA.asof)}）：</b><br/>
+    1. <b>存量筹码集中度</b>：沪市行业 ETF 穿透率最高为 <b>${p1?p1.name:'-'}</b>（${p1?p1.pen.toFixed(2)+'%':'-'}，规模 ${p1?p1.aum.toFixed(0):'-'} 亿 / 流通市值 ${p1&&p1.fmv?p1.fmv.toFixed(0):'-'} 亿）。<br/>
+    2. <b>国家队进场（${fmtD(nt.d)}）后增配主线</b>：穿透率抬升最快的是 <b>${u1?u1.name:'-'}</b>（${u1?sgn(u1.pen_since_nt_pp,2)+'pp':'-'}）与 <b>${u2?u2.name:'-'}</b>（${u2?sgn(u2.pen_since_nt_pp,2)+'pp':'-'}）；按占规模净流入比居前为 <b>${byPct.slice(0,3).map(x=>`${x.name}(${sgn(x.since_nt_pct)}%)`).join('、')}</b>。<br/>
+    3. <b>近期持续性</b>：近 5 日与近 20 日均呈净流入的行业共 <b>${sustain.length}</b> 个${sTop?'，代表为 <b>'+sTop+'</b>':''}。历史 7 次国家队进场后 T+20 最稳定吸金方向：<b>${eTop||'-'}</b>。
+  `;
 }
 
 function renderSectors(){
@@ -207,20 +258,137 @@ function renderSectors(){
     const v = r[SEC_SORT] || 0;
     const w = Math.min(100, Math.abs(v)/maxAbs*100);
     const col = v >= 0 ? 'var(--red)' : 'var(--grn)';
-    return `<tr>
+    return `<tr class="${r.id===CUR_SEC?'active-sec':''}" data-sid="${r.id}" style="cursor:pointer">
       <td title="${r.sz_note}"><b>${r.name}</b> <span class="mut" style="font-size:11px">(${r.etf_count})</span></td>
       <td><span class="tag">${r.category}</span></td>
       <td>${r.aum.toFixed(1)}</td>
+      <td class="mut">${r.fmv!=null?r.fmv.toFixed(0):'-'}</td>
+      <td><b>${r.pen!=null?r.pen.toFixed(2)+'%':'-'}</b></td>
+      <td class="${cls(r.pen_since_nt_pp)}">${r.pen_since_nt_pp!=null?sgn(r.pen_since_nt_pp,2)+'pp':'-'}</td>
+      <td>${r.pen_pct250!=null?r.pen_pct250.toFixed(0)+'%':'-'}</td>
       <td class="${cls(r.since_nt_nf)}">${sgn(r.since_nt_nf,1)}</td>
       <td class="${cls(r.since_nt_pct)}"><b>${sgn(r.since_nt_pct)}</b> <span class="bar-bg"><span class="bar-f" style="width:${w}%;background:${col}"></span></span></td>
       <td class="${cls(r.since_nt_ret)}">${sgn(r.since_nt_ret)}</td>
       <td class="${cls(r.d1_nf)}">${sgn(r.d1_nf,2)}</td>
-      <td class="${cls(r.d1_pct)}">${sgn(r.d1_pct)}</td>
-      <td>${r.pct250_pct!=null?r.pct250_pct.toFixed(0)+'%':'-'}</td>
       <td class="${cls(r.d5_nf)}">${sgn(r.d5_nf,1)}</td>
       <td class="${cls(r.d20_nf)}">${sgn(r.d20_nf,1)}</td>
     </tr>`;
   }).join('');
+  document.querySelectorAll('#tbl-sec tbody tr').forEach(tr=>tr.onclick=()=>{
+    selectSector(tr.dataset.sid);
+  });
+}
+
+function selectSector(sid){
+  CUR_SEC = sid;
+  if($('#sec-sel')) $('#sec-sel').value = sid;
+  document.querySelectorAll('#sec-quick .btn').forEach(b=>b.classList.toggle('on', b.dataset.sid===sid));
+  document.querySelectorAll('#tbl-sec tbody tr').forEach(tr=>tr.classList.toggle('active-sec', tr.dataset.sid===sid));
+  renderCurves();
+}
+
+function drawSvgChart(elId, pts, days, ntMarks, mode){
+  const el = $(elId);
+  if(!el || !pts || !pts.length) return;
+  const W = 620, H = 220, P = {l:46, r:14, t:14, b:24};
+  const iw = W - P.l - P.r, ih = H - P.t - P.b;
+  const vals = pts.map(p => mode==='pen' ? p[0] : p[2]).filter(v => v != null);
+  if(!vals.length){ el.innerHTML = '<div class="mut" style="padding:40px;text-align:center">暂无曲线数据</div>'; return; }
+  let minV = Math.min(...vals), maxV = Math.max(...vals);
+  if(mode==='nf'){ minV = Math.min(0, minV); maxV = Math.max(0, maxV); }
+  if(maxV - minV < 1e-6){ maxV += 1; minV -= 1; }
+  const pad = (maxV - minV) * 0.08;
+  minV -= pad; maxV += pad;
+
+  const X = i => P.l + (i / Math.max(1, pts.length - 1)) * iw;
+  const Y = v => P.t + ih - ((v - minV) / (maxV - minV)) * ih;
+
+  let grid = '';
+  for(let k=0;k<=4;k++){
+    const v = minV + (maxV - minV) * k / 4;
+    const y = Y(v).toFixed(1);
+    grid += `<line x1="${P.l}" y1="${y}" x2="${W-P.r}" y2="${y}" stroke="rgba(255,255,255,.06)"/>`;
+    grid += `<text x="${P.l-6}" y="${+y+4}" text-anchor="end" fill="#8b9bb0" font-size="10">${v.toFixed(mode==='pen'?2:0)}</text>`;
+  }
+
+  let zeroLine = '';
+  if(mode==='nf' && minV < 0 && maxV > 0){
+    const zy = Y(0).toFixed(1);
+    zeroLine = `<line x1="${P.l}" y1="${zy}" x2="${W-P.r}" y2="${zy}" stroke="#485a70" stroke-dasharray="3,3"/>`;
+  }
+
+  // 国家队进场竖线
+  let marks = '';
+  (ntMarks||[]).forEach(m=>{
+    const idx = days.indexOf(m.d);
+    if(idx >= 0){
+      const x = X(idx).toFixed(1);
+      marks += `<line x1="${x}" y1="${P.t}" x2="${x}" y2="${H-P.b}" stroke="#f85149" stroke-opacity=".55" stroke-dasharray="3,3"/>`;
+      marks += `<text x="${+x+2}" y="${P.t+10}" fill="#f85149" font-size="9">${m.d.slice(4,6)}/${m.d.slice(6)}</text>`;
+    }
+  });
+
+  // 穿透率附图加 ETF 规模背景柱
+  let bars = '';
+  if(mode==='pen'){
+    const maxAum = Math.max(1, ...pts.map(p=>p[1]||0));
+    const bw = Math.max(1, iw / pts.length * 0.7);
+    pts.forEach((p,i)=>{
+      const bh = ((p[1]||0) / maxAum) * ih * 0.38;
+      bars += `<rect x="${(X(i)-bw/2).toFixed(1)}" y="${(H-P.b-bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" fill="rgba(88,166,255,.14)"/>`;
+    });
+  }
+
+  let dPath = '';
+  pts.forEach((p,i)=>{
+    const v = mode==='pen' ? p[0] : p[2];
+    if(v == null) return;
+    dPath += (dPath ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(v).toFixed(1);
+  });
+  const strokeCol = mode==='pen' ? '#58a6ff' : ((vals[vals.length-1]>=0) ? '#f85149' : '#3fb950');
+
+  const xTicks = [0, Math.floor(days.length/2), days.length-1].map(i=>
+    `<text x="${X(i).toFixed(1)}" y="${H-6}" text-anchor="middle" fill="#8b9bb0" font-size="10">${fmtD(days[i]).slice(2)}</text>`
+  ).join('');
+
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" data-mode="${mode}">
+    ${grid}${zeroLine}${bars}${marks}
+    <path d="${dPath}" fill="none" stroke="${strokeCol}" stroke-width="1.8"/>
+    ${xTicks}
+    <line class="ch-x" x1="0" y1="${P.t}" x2="0" y2="${H-P.b}" stroke="#8b9bb0" stroke-opacity="0" stroke-dasharray="2,2"/>
+    <rect x="${P.l}" y="${P.t}" width="${iw}" height="${ih}" fill="transparent" class="hit"/>
+  </svg>`;
+
+  const svg = el.querySelector('svg');
+  const hit = svg.querySelector('.hit');
+  const chx = svg.querySelector('.ch-x');
+  const tip = $('#tip');
+  hit.addEventListener('mousemove', e=>{
+    const r = svg.getBoundingClientRect();
+    const rx = (e.clientX - r.left) / r.width * W;
+    const idx = Math.max(0, Math.min(pts.length-1, Math.round((rx - P.l) / iw * (pts.length-1))));
+    const cx = X(idx).toFixed(1);
+    chx.setAttribute('x1', cx); chx.setAttribute('x2', cx); chx.setAttribute('stroke-opacity', '0.6');
+    const pt = pts[idx];
+    const ntHit = (ntMarks||[]).find(m=>m.d===days[idx]);
+    tip.style.display = 'block';
+    tip.style.left = (e.clientX+12)+'px'; tip.style.top = (e.clientY+12)+'px';
+    tip.innerHTML = `<b>${fmtD(days[idx])}</b>${ntHit?` <span class="pos">[国家队进场 ${sgn(ntHit.nf,0)}亿]</span>`:''}<br/>穿透率：${pt[0]!=null?pt[0].toFixed(2)+'%':'-'}<br/>ETF规模：${pt[1].toFixed(1)} 亿<br/>250日累计净流入：${sgn(pt[2],2)} 亿`;
+  });
+  hit.addEventListener('mouseleave', ()=>{ chx.setAttribute('stroke-opacity','0'); tip.style.display='none'; });
+}
+
+function renderCurves(){
+  const c = DATA.curves;
+  if(!c || !c.days || !CUR_SEC) return;
+  const pts = c.by_sec[CUR_SEC] || [];
+  const secObj = (DATA.sectors||[]).find(s=>s.id===CUR_SEC);
+  if(secObj){
+    $('#c-pen-val').textContent = `${secObj.name} · 最新 ${secObj.pen!=null?secObj.pen.toFixed(2)+'%':'-'} (${secObj.pen_since_nt_pp!=null?sgn(secObj.pen_since_nt_pp,2)+'pp':'-'})`;
+    $('#c-nf-val').textContent = `${secObj.name} · 进场后 ${sgn(secObj.since_nt_nf,1)}亿`;
+  }
+  drawSvgChart('#svg-pen', pts, c.days, c.nt_marks, 'pen');
+  drawSvgChart('#svg-nf', pts, c.days, c.nt_marks, 'nf');
 }
 
 function renderHeatmap(){
@@ -406,8 +574,18 @@ fetch('data.json?_=' + Date.now()).then(r=>r.json()).then(d=>{
     document.querySelectorAll('[data-cat]').forEach(x=>x.classList.remove('on'));
     b.classList.add('on'); LIVE_CAT = b.dataset.cat; renderLive(true);
   });
+  const secs = d.sectors || [];
+  const top6 = [...secs].sort((a,b)=>b.since_nt_pct - a.since_nt_pct).slice(0,6);
+  CUR_SEC = top6[0] ? top6[0].id : (secs[0]?.id || null);
+  $('#sec-sel').innerHTML = secs.map(s=>`<option value="${s.id}">${s.name} (穿透率 ${s.pen!=null?s.pen.toFixed(2)+'%':'-'})</option>`).join('');
+  $('#sec-sel').value = CUR_SEC;
+  $('#sec-sel').onchange = e => selectSector(e.target.value);
+  $('#sec-quick').innerHTML = top6.map(s=>`<button class="btn ${s.id===CUR_SEC?'on':''}" data-sid="${s.id}">${s.name}</button>`).join('');
+  document.querySelectorAll('#sec-quick .btn').forEach(b=>b.onclick=()=>selectSector(b.dataset.sid));
+
   renderHeader();
   renderSectors();
+  renderCurves();
   renderHeatmap();
   renderEventStudy();
   renderEtfs();

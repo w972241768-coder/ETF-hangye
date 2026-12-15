@@ -31,6 +31,10 @@ SINA_KLINE = ("https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/
               "CN_MarketData.getKLineData")
 SINA_HEAD = {"Referer": "https://finance.sina.com.cn", "User-Agent": "Mozilla/5.0"}
 
+EM_STOCK_URL = "https://push2.eastmoney.com/api/qt/stock/get"
+EM_KLINE_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
+EM_HEAD = {"Referer": "https://quote.eastmoney.com/", "User-Agent": "Mozilla/5.0"}
+
 NT_RAW_BASE = "https://raw.githubusercontent.com/w972241768-coder/national-team/main/data"
 NT_BASKET_300 = {"510300", "510310", "510330", "515330", "515390", "510360", "510380", "510320"}
 NT_BASKET_ALL = NT_BASKET_300 | {
@@ -237,6 +241,54 @@ def probe_sse(dt):
     return {"ok": True, "date": day, "rows": len(res)}
 
 
+def fetch_sector_fmv(sectors):
+    """抓取 27 个申万行业最新流通市值（亿元）及近 260 日板块指数收盘价，用于计算每日穿透率。"""
+    cache_path = os.path.join(DATA, "sector_fmv.json")
+    cache = load_json(cache_path, {"fmv": {}, "klines": {}})
+
+    def _one_sec(s):
+        bk = s.get("bk")
+        if not bk:
+            return s["id"], None, {}
+        p_fmv = {"secid": f"90.{bk}", "fields": "f57,f58,f117",
+                 "ut": "fa5fd1943c7b386f172d6893dbfba10b"}
+        j_fmv = http_json(EM_STOCK_URL, params=p_fmv, headers=EM_HEAD, timeout=15, retries=1)
+        f117 = (j_fmv.get("data") or {}).get("f117") if "__error__" not in j_fmv else None
+        fmv_val = round(float(f117) / 1e8, 2) if f117 else None
+
+        p_kl = {"secid": f"90.{bk}", "fields1": "f1,f2,f3", "fields2": "f51,f53",
+                "klt": "101", "fqt": "1", "end": "20500101", "lmt": "260",
+                "ut": "fa5fd1943c7b386f172d6893dbfba10b"}
+        j_kl = http_json(EM_KLINE_URL, params=p_kl, headers=EM_HEAD, timeout=20, retries=1)
+        kl = (j_kl.get("data") or {}).get("klines") if "__error__" not in j_kl else None
+        out = {}
+        if isinstance(kl, list):
+            for row in kl:
+                parts = row.split(",")
+                if len(parts) >= 2:
+                    try:
+                        out[parts[0].replace("-", "")] = float(parts[1])
+                    except ValueError:
+                        pass
+        return s["id"], fmv_val, out
+
+    ok_fmv = 0
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        for sid, fmv_val, ser in ex.map(_one_sec, sectors):
+            if fmv_val:
+                cache["fmv"][sid] = fmv_val
+                ok_fmv += 1
+            if ser:
+                cache["klines"].setdefault(sid, {}).update(ser)
+
+    if ok_fmv < 20:
+        warn(f"东财行业流通市值仅抓到 {ok_fmv}/27 个，部分沿用缓存")
+
+    with open(cache_path, "w", encoding="utf-8") as f:
+        json.dump(cache, f, ensure_ascii=False, separators=(",", ":"))
+    return cache
+
+
 def load_nt_signals(idx):
     """获取国家队宽基每日净流入，识别进场簇起点（300篮子>100亿 或 全篮子>150亿，20日簇化）。"""
     nt_cache = os.path.join(DATA, "nt_signals.json")
@@ -304,7 +356,7 @@ def pct_rank(arr, val):
     return round(bisect.bisect_left(sorted(arr), val) / len(arr) * 100, 1)
 
 
-def build_analytics(sectors, shares, nav, idx, nt_sig):
+def build_analytics(sectors, shares, nav, idx, nt_sig, sec_fmv):
     clean = {k: v for k, v in shares.items() if isinstance(v, dict) and "_err" not in v and "_holiday" not in v and v}
     days = sorted(d for d in clean if d in idx)
     if len(days) < 30:
@@ -396,6 +448,33 @@ def build_analytics(sectors, shares, nav, idx, nt_sig):
         w250_nf = [x for x in series_nf[max(0, n_days - 251):-1]]
         w250_pct = [x for x in series_pct[max(0, n_days - 251):-1]]
 
+        # 穿透率计算：最新流通市值 + 板块指数近 250 日回推序列
+        fmv_now = (sec_fmv.get("fmv") or {}).get(sid)
+        kl = (sec_fmv.get("klines") or {}).get(sid, {})
+        kl_days = sorted(d for d in kl if d <= last_d)
+        c_now = kl[kl_days[-1]] if kl_days else None
+
+        def _pen_at(d_str, aum_val):
+            if not fmv_now or not c_now or not aum_val:
+                return None
+            c_d = kl.get(d_str)
+            if not c_d:
+                return None
+            fmv_d = fmv_now * (c_d / c_now)
+            return (aum_val / fmv_d * 100.0) if fmv_d > 1 else None
+
+        pen_now = round(latest["aum"] / fmv_now * 100.0, 3) if (fmv_now and fmv_now > 1) else None
+        pen_series_250 = []
+        for r in daily_sec[max(0, n_days - 250):]:
+            pv = _pen_at(r["d"], r["sec"][sid]["aum"])
+            if pv is not None:
+                pen_series_250.append((r["d"], pv))
+        pen_d20_base = next((p for d0, p in pen_series_250 if d0 >= daily_sec[max(0, n_days - 21)]["d"]), None)
+        pen_nt_base = next((p for d0, p in pen_series_250 if d0 >= daily_sec[nt_pos]["d"]), None)
+        pen_d20_pp = round(pen_now - pen_d20_base, 3) if (pen_now is not None and pen_d20_base is not None) else None
+        pen_nt_pp = round(pen_now - pen_nt_base, 3) if (pen_now is not None and pen_nt_base is not None) else None
+        pen_pct250 = pct_rank([p for _, p in pen_series_250[:-1]], pen_now) if (pen_now is not None and len(pen_series_250) > 10) else None
+
         sectors_summary.append({
             "id": sid,
             "name": s["name"],
@@ -403,6 +482,11 @@ def build_analytics(sectors, shares, nav, idx, nt_sig):
             "sz_note": s["sz_note"],
             "etf_count": len(s["etfs"]),
             "aum": round(latest["aum"], 1),
+            "fmv": round(fmv_now, 1) if fmv_now else None,
+            "pen": pen_now,
+            "pen_d20_pp": pen_d20_pp,
+            "pen_since_nt_pp": pen_nt_pp,
+            "pen_pct250": pen_pct250,
             "d1_nf": round(latest["nf"], 2),
             "d1_pct": round(latest["pct"], 2),
             "d5_nf": d5_nf,
@@ -524,6 +608,32 @@ def build_analytics(sectors, shares, nav, idx, nt_sig):
                 "d1": _etf_flow(1), "d5": _etf_flow(5), "d20": _etf_flow(20),
             })
 
+    # 近 250 日曲线数据（穿透率 + 累计净流入 + 国家队进场日标注）
+    win_250 = daily_sec[max(0, n_days - 250):]
+    curve_days = [r["d"] for r in win_250]
+    nt_marks = [{"d": c["d"], "nf": c["nf"], "nf300": c["nf300"]}
+                for c in valid_nt if c["d"] >= curve_days[0]]
+    curves_by_sec = {}
+    for s in sectors:
+        sid = s["id"]
+        fmv_now = (sec_fmv.get("fmv") or {}).get(sid)
+        kl = (sec_fmv.get("klines") or {}).get(sid, {})
+        kl_days = sorted(d for d in kl if d <= last_d)
+        c_now = kl[kl_days[-1]] if kl_days else None
+        cum_nf = 0.0
+        pts = []
+        for r in win_250:
+            cum_nf += r["sec"][sid]["nf"]
+            aum_v = r["sec"][sid]["aum"]
+            c_d = kl.get(r["d"])
+            pen_v = None
+            if fmv_now and c_now and c_d and aum_v:
+                fmv_d = fmv_now * (c_d / c_now)
+                if fmv_d > 1:
+                    pen_v = round(aum_v / fmv_d * 100.0, 3)
+            pts.append([pen_v, round(aum_v, 1), round(cum_nf, 2)])
+        curves_by_sec[sid] = pts
+
     return {
         "asof": last_d,
         "sample_days": n_days,
@@ -536,6 +646,7 @@ def build_analytics(sectors, shares, nav, idx, nt_sig):
             "cluster_count": len(ev_clusters),
         },
         "sectors": sectors_summary,
+        "curves": {"days": curve_days, "nt_marks": nt_marks, "by_sec": curves_by_sec},
         "heatmap_20d": heatmap_20d,
         "event_study": event_study,
         "clusters": cluster_rows,
@@ -566,7 +677,8 @@ def main():
         sys.exit(1)
 
     nt_sig = load_nt_signals(idx)
-    data = build_analytics(sectors, shares, nav, idx, nt_sig)
+    sec_fmv = fetch_sector_fmv(sectors)
+    data = build_analytics(sectors, shares, nav, idx, nt_sig, sec_fmv)
     data["amount_bench"] = fetch_amount_bench(all_codes, sectors, data["asof"])
     data["sse_probe"] = probe_sse(data["asof"])
 
