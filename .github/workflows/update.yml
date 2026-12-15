@@ -1,0 +1,61 @@
+name: 申万行业 ETF · 数据更新
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "35 0 * * 1-5"     # UTC 00:35 = 北京 08:35，抓前一交易日已公布份额
+    - cron: "35 4 * * 1-5"     # UTC 04:35 = 北京 12:35，兜底
+  push:
+    branches: [main]
+    paths:
+      - "scripts/update.py"
+      - "config/sectors.json"
+      - ".github/workflows/update.yml"
+
+concurrency:
+  group: etf-hangye-update
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 准备 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install "requests==2.32.3"
+
+      - name: 重算数据与统计
+        env:
+          TZ: Asia/Shanghai
+          PYTHONUNBUFFERED: "1"
+        run: |
+          python scripts/update.py
+          echo "--- 产物 ---"
+          ls -lh docs/
+          python -c "import json;s=json.load(open('docs/state.json'));print('STATE',json.dumps(s,ensure_ascii=False))"
+
+      - name: 提交并推送（Pages 自动更新）
+        run: |
+          git config user.name  "etf-hangye-bot"
+          git config user.email "etf-hangye-bot@users.noreply.github.com"
+          git add docs/data.json docs/state.json data/shares.json data/nav.json
+          if git diff --cached --quiet; then
+            echo "数据无变化，跳过提交"
+          else
+            git commit -m "chore: 行业ETF资金数据 $(TZ=Asia/Shanghai date +%F) $(TZ=Asia/Shanghai date +%H:%M) CST"
+            git pull --rebase origin main || true
+            git push
+          fi

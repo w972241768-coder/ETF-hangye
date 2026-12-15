@@ -1,0 +1,21 @@
+{
+  "gen": "2026-12-15T19:45:33Z",
+  "asof": "20261215",
+  "days": 1684,
+  "sectors": 27,
+  "etfs": 58,
+  "new_shares": 0,
+  "nt_latest": {
+    "d": "20261015",
+    "nf": 323.7,
+    "nf300": 228.7,
+    "days_since": 43,
+    "cluster_count": 7
+  },
+  "sse_probe": {
+    "ok": true,
+    "date": "2026-12-15",
+    "rows": 944
+  },
+  "warnings": []
+}

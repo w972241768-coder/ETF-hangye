@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>申万行业 ETF · 资金流向与国家队联动看板</title>
+<link rel="manifest" href="manifest.json"/>
+<style>
+:root{
+  --bg:#0b1117;--card:#131b24;--card2:#19232f;--bd:#243242;
+  --tx:#e6edf3;--mut:#8b9bb0;--red:#f85149;--grn:#3fb950;--yel:#d29922;--blu:#58a6ff;--pur:#bc8cff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--blu);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1380px;margin:0 auto;padding:16px}
+.hdr{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--bd);margin-bottom:16px}
+.hdr h1{margin:0;font-size:20px;font-weight:700;letter-spacing:.3px}
+.sub{color:var(--mut);font-size:12px;margin-top:4px}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.badge{background:var(--card2);border:1px solid var(--bd);border-radius:6px;padding:4px 10px;font-size:12px;color:var(--mut)}
+.badge b{color:var(--tx)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px 14px}
+.kpi .lb{color:var(--mut);font-size:12px}
+.kpi .val{font-size:20px;font-weight:700;margin:4px 0}
+.kpi .sm{font-size:11px;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+.card-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.card-h h2{margin:0;font-size:15px;font-weight:600}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.btn{background:var(--card2);color:var(--mut);border:1px solid var(--bd);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer}
+.btn.on,.btn:hover{color:var(--tx);border-color:var(--blu);background:rgba(88,166,255,.12)}
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+th,td{padding:7px 8px;border-bottom:1px solid rgba(36,50,66,.6);text-align:right}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{color:var(--mut);font-weight:600;cursor:pointer;user-select:none;position:sticky;top:0;background:var(--card)}
+th:hover{color:var(--tx)}
+tr:hover td{background:rgba(255,255,255,.03)}
+.pos{color:var(--red)}
+.neg{color:var(--grn)}
+.mut{color:var(--mut)}
+.tag{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11px;background:var(--card2);border:1px solid var(--bd);color:var(--mut)}
+.bar-bg{width:90px;height:7px;background:var(--card2);border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle}
+.bar-f{height:100%;border-radius:4px}
+.hm-wrap{overflow-x:auto}
+.hm{border-collapse:collapse;font-size:11px}
+.hm th,.hm td{padding:3px 4px;border:1px solid #0e151d;text-align:center;min-width:44px}
+.hm td.sec-col{text-align:left;min-width:92px;background:var(--card);position:sticky;left:0;z-index:1;font-weight:500}
+.hm th.sec-col{text-align:left;position:sticky;left:0;z-index:2}
+.tip{position:fixed;pointer-events:none;background:rgba(13,17,23,.95);border:1px solid var(--bd);border-radius:6px;padding:7px 10px;font-size:12px;color:var(--tx);z-index:99;display:none;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+.note{font-size:12px;color:var(--mut);line-height:1.65;background:var(--card2);border-left:3px solid var(--yel);padding:10px 12px;border-radius:0 6px 6px 0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>申万一级行业 ETF · 资金流向与国家队联动看板</h1>
+      <div class="sub">复用上交所官方日频份额 + 新浪前复权日线 + 腾讯盘中实时行情 · <a href="https://w972241768-coder.github.io/national-team/" target="_blank">国家队宽基看板 ↗</a></div>
+    </div>
+    <div class="badges" id="badges"></div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="card">
+    <div class="card-h">
+      <h2>一、盘中行业实时成交额异动 <span class="mut" id="q-time" style="font-weight:400;font-size:12px">加载中...</span></h2>
+      <div class="tabs" id="cat-tabs"></div>
+    </div>
+    <div class="tbl-wrap" style="max-height:420px;overflow-y:auto">
+      <table id="tbl-live">
+        <thead><tr>
+          <th data-k="name">申万行业</th><th data-k="category">大类</th>
+          <th data-k="amt">实时成交额(亿)</th><th data-k="avg20">20日均(亿)</th><th data-k="ratio">放量倍数</th>
+          <th data-k="chg">今日涨跌(%)</th><th data-k="aum">沪市规模(亿)</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h">
+      <h2>二、国家队进场后 · 申万行业资金跟随榜 <span class="mut" id="nt-sub" style="font-weight:400;font-size:12px"></span></h2>
+      <div class="tabs">
+        <button class="btn on" data-sort="since_nt_pct">按进场后占规模比</button>
+        <button class="btn" data-sort="since_nt_nf">按进场后净流入</button>
+        <button class="btn" data-sort="d1_pct">按最新单日占比</button>
+        <button class="btn" data-sort="d5_pct">按近5日占比</button>
+        <button class="btn" data-sort="d20_pct">按近20日占比</button>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table id="tbl-sec">
+        <thead><tr>
+          <th data-k="name">申万行业</th><th data-k="category">大类</th><th data-k="aum">沪市规模(亿)</th>
+          <th data-k="since_nt_nf">进场后净流入(亿)</th><th data-k="since_nt_pct">进场后占比(%)</th><th data-k="since_nt_ret">进场后涨跌(%)</th>
+          <th data-k="d1_nf">单日净流入(亿)</th><th data-k="d1_pct">单日占比(%)</th><th data-k="pct250_pct">250日分位</th>
+          <th data-k="d5_nf">近5日(亿)</th><th data-k="d20_nf">近20日(亿)</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h">
+      <h2>三、近 20 交易日分行业资金热力图</h2>
+      <div class="tabs" id="hm-tabs">
+        <button class="btn on" data-m="pct">按占规模比(%)</button>
+        <button class="btn" data-m="nf">按净流入金额(亿)</button>
+      </div>
+    </div>
+    <div class="hm-wrap"><table class="hm" id="tbl-hm"></table></div>
+  </div>
+
+  <div class="card">
+    <div class="card-h">
+      <h2>四、历史事件研究：国家队进场后（T+5 / T+20）各行业资金与超额表现</h2>
+      <span class="mut" style="font-size:12px" id="ev-sub"></span>
+    </div>
+    <div class="tbl-wrap" style="max-height:460px;overflow-y:auto">
+      <table id="tbl-ev">
+        <thead><tr>
+          <th data-k="name">申万行业</th><th data-k="category">大类</th><th data-k="n_t20">有效簇数</th>
+          <th data-k="avg_pct_t5">T+5均值占比(%)</th><th data-k="avg_nf_t5">T+5均值(亿)</th><th data-k="inflow_win_t5">T+5流入胜率</th>
+          <th data-k="avg_pct_t20">T+20均值占比(%)</th><th data-k="avg_nf_t20">T+20均值(亿)</th><th data-k="inflow_win_t20">T+20流入胜率</th>
+          <th data-k="avg_ex_t20">T+20超额上证(%)</th><th data-k="ex_win_t20">超额胜率</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <h3 style="font-size:13px;margin:16px 0 8px;color:var(--mut)">最近 12 次国家队宽基进场簇起点 · 后 20 日吸金前 3 行业（按占规模比）</h3>
+    <div class="tbl-wrap">
+      <table id="tbl-clus">
+        <thead><tr><th>进场簇起点</th><th>宽基净流入(亿)</th><th>300净流入(亿)</th><th>上证点位</th><th>吸金第 1 行业</th><th>吸金第 2 行业</th><th>吸金第 3 行业</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-h">
+      <h2>五、58 只沪市代表 ETF 明细与口径说明</h2>
+      <button class="btn" id="btn-etfs">展开 / 收起明细</button>
+    </div>
+    <div id="etf-box" style="display:none" class="tbl-wrap">
+      <table id="tbl-etf">
+        <thead><tr><th data-k="code">代码</th><th data-k="name">名称</th><th data-k="sector_name">申万行业</th><th data-k="aum">规模(亿)</th><th data-k="d1">单日(亿)</th><th data-k="d5">近5日(亿)</th><th data-k="d20">近20日(亿)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="note" style="margin-top:10px">
+      <b>核心口径提醒：</b><br/>
+      1. <b>盘中无法计算当日净流入</b>：上交所 T 日份额于次日公布，模块二/三/四/五的净流入均截至最近已确认份额日；模块一的盘中成交额是二级市场换手，不等于一级市场申购。<br/>
+      2. <b>为什么重点看「占规模比(%)」</b>：券商/半导体/医疗等大行业动辄数百亿规模，而煤炭/钢铁/旅游只有十亿~几十亿；用净流入除以行业期初总规模，才能公平识别小行业的大资金异动。<br/>
+      3. <b>深市缺口</b>：深交所无公开日频历史份额接口，部分在深市有大盘龙头 ETF 的行业（如主要消费 159928、芯片 159995、游戏 159869 等）仅能反映其沪市代表篮子的资金流向。
+    </div>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const fmtD = d => d ? `${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6)}` : '-';
+const cls = v => v > 0 ? 'pos' : (v < 0 ? 'neg' : 'mut');
+const sgn = (v, d=2) => v == null ? '-' : (v > 0 ? '+' : '') + v.toFixed(d);
+
+let DATA = null, LIVE = {}, SEC_SORT = 'since_nt_pct', SEC_ASC = false;
+let EV_SORT = 'avg_pct_t20', EV_ASC = false, LIVE_CAT = '全部', LIVE_SORT = 'amt', LIVE_ASC = false;
+let HM_MODE = 'pct';
+
+function renderHeader(){
+  const nt = DATA.nt_latest || {};
+  $('#badges').innerHTML = `
+    <div class="badge">份额截至 <b>${fmtD(DATA.asof)}</b></div>
+    <div class="badge">样本 <b>${fmtD(DATA.date_from)} ~ ${fmtD(DATA.asof)}</b>（${DATA.sample_days} 交易日）</div>
+    <div class="badge">最近国家队进场 <b>${fmtD(nt.d)}</b>（已过 ${nt.days_since ?? '-'} 日）</div>
+  `;
+  const secs = DATA.sectors || [];
+  const topPct = [...secs].sort((a,b)=>b.since_nt_pct - a.since_nt_pct)[0];
+  const topNf = [...secs].sort((a,b)=>b.since_nt_nf - a.since_nt_nf)[0];
+  const topD1 = [...secs].sort((a,b)=>b.d1_pct - a.d1_pct)[0];
+  const totAum = secs.reduce((s,x)=>s+x.aum,0);
+  $('#kpis').innerHTML = `
+    <div class="kpi"><div class="lb">最近国家队进场信号日</div><div class="val">${fmtD(nt.d)}</div><div class="sm">宽基 ${sgn(nt.nf,1)}亿 / 300篮子 ${sgn(nt.nf300,1)}亿</div></div>
+    <div class="kpi"><div class="lb">进场后吸金率第 1 行业</div><div class="val pos">${topPct?topPct.name:'-'}</div><div class="sm">${topPct?`占规模 ${sgn(topPct.since_nt_pct)}% · 净流入 ${sgn(topPct.since_nt_nf,1)}亿`:''}</div></div>
+    <div class="kpi"><div class="lb">进场后吸金额第 1 行业</div><div class="val pos">${topNf?topNf.name:'-'}</div><div class="sm">${topNf?`净流入 ${sgn(topNf.since_nt_nf,1)}亿 · 涨跌 ${sgn(topNf.since_nt_ret)}%`:''}</div></div>
+    <div class="kpi"><div class="lb">最新单日(${fmtD(DATA.asof)})领涨流入</div><div class="val ${topD1&&topD1.d1_pct>0?'pos':''}">${topD1?topD1.name:'-'}</div><div class="sm">${topD1?`单日 ${sgn(topD1.d1_pct)}% · 27行业总规模 ${totAum.toFixed(0)}亿`:''}</div></div>
+  `;
+  $('#nt-sub').textContent = `统计区间：${fmtD(nt.d)} 次日 ~ ${fmtD(DATA.asof)}（共 ${nt.days_since||1} 个交易日）`;
+  $('#ev-sub').textContent = `2020 年以来共 ${nt.cluster_count||0} 个独立国家队宽基放量簇（300>100亿 或 宽基>150亿，20日去重）`;
+}
+
+function renderSectors(){
+  const arr = [...DATA.sectors].sort((a,b)=>{
+    const va = a[SEC_SORT] ?? -9999, vb = b[SEC_SORT] ?? -9999;
+    return SEC_ASC ? (va > vb ? 1 : -1) : (va < vb ? 1 : -1);
+  });
+  const maxAbs = Math.max(1, ...arr.map(x=>Math.abs(x[SEC_SORT]||0)));
+  $('#tbl-sec tbody').innerHTML = arr.map(r=>{
+    const v = r[SEC_SORT] || 0;
+    const w = Math.min(100, Math.abs(v)/maxAbs*100);
+    const col = v >= 0 ? 'var(--red)' : 'var(--grn)';
+    return `<tr>
+      <td title="${r.sz_note}"><b>${r.name}</b> <span class="mut" style="font-size:11px">(${r.etf_count})</span></td>
+      <td><span class="tag">${r.category}</span></td>
+      <td>${r.aum.toFixed(1)}</td>
+      <td class="${cls(r.since_nt_nf)}">${sgn(r.since_nt_nf,1)}</td>
+      <td class="${cls(r.since_nt_pct)}"><b>${sgn(r.since_nt_pct)}</b> <span class="bar-bg"><span class="bar-f" style="width:${w}%;background:${col}"></span></span></td>
+      <td class="${cls(r.since_nt_ret)}">${sgn(r.since_nt_ret)}</td>
+      <td class="${cls(r.d1_nf)}">${sgn(r.d1_nf,2)}</td>
+      <td class="${cls(r.d1_pct)}">${sgn(r.d1_pct)}</td>
+      <td>${r.pct250_pct!=null?r.pct250_pct.toFixed(0)+'%':'-'}</td>
+      <td class="${cls(r.d5_nf)}">${sgn(r.d5_nf,1)}</td>
+      <td class="${cls(r.d20_nf)}">${sgn(r.d20_nf,1)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderHeatmap(){
+  const hm = DATA.heatmap_20d || [];
+  if(!hm.length) return;
+  const secs = [...DATA.sectors].sort((a,b)=>b.d20_pct - a.d20_pct);
+  const days = hm.map(x=>x.d);
+  let h = `<thead><tr><th class="sec-col">申万行业</th>` + days.map(d=>`<th>${d.slice(4,6)}/${d.slice(6)}</th>`).join('') + `</tr></thead><tbody>`;
+  const vals = [];
+  secs.forEach(s=>hm.forEach(r=>vals.push(Math.abs(r.by[s.id]?.[HM_MODE]||0))));
+  vals.sort((a,b)=>a-b);
+  const scale = vals[Math.floor(vals.length*0.92)] || 1;
+
+  secs.forEach(s=>{
+    h += `<tr><td class="sec-col">${s.name}</td>`;
+    hm.forEach(r=>{
+      const cell = r.by[s.id] || {nf:0, pct:0};
+      const v = cell[HM_MODE] || 0;
+      const alpha = Math.min(0.85, Math.abs(v)/scale * 0.8 + 0.05);
+      const bg = v > 0 ? `rgba(248,81,73,${alpha.toFixed(2)})` : (v < 0 ? `rgba(63,185,80,${alpha.toFixed(2)})` : 'transparent');
+      const txt = HM_MODE === 'pct' ? (v===0?'0':v.toFixed(1)) : (v===0?'0':v.toFixed(1));
+      h += `<td style="background:${bg}" data-d="${r.d}" data-s="${s.name}" data-nf="${cell.nf}" data-pct="${cell.pct}">${txt}</td>`;
+    });
+    h += `</tr>`;
+  });
+  h += `</tbody>`;
+  $('#tbl-hm').innerHTML = h;
+}
+
+function renderEventStudy(){
+  const arr = [...(DATA.event_study||[])].sort((a,b)=>{
+    const va = a[EV_SORT] ?? -9999, vb = b[EV_SORT] ?? -9999;
+    return EV_ASC ? (va > vb ? 1 : -1) : (va < vb ? 1 : -1);
+  });
+  $('#tbl-ev tbody').innerHTML = arr.map(r=>`<tr>
+    <td><b>${r.name}</b></td>
+    <td><span class="tag">${r.category}</span></td>
+    <td>${r.n_t20}</td>
+    <td class="${cls(r.avg_pct_t5)}">${sgn(r.avg_pct_t5)}</td>
+    <td class="${cls(r.avg_nf_t5)}">${sgn(r.avg_nf_t5,1)}</td>
+    <td>${r.inflow_win_t5!=null?r.inflow_win_t5.toFixed(0)+'%':'-'}</td>
+    <td class="${cls(r.avg_pct_t20)}"><b>${sgn(r.avg_pct_t20)}</b></td>
+    <td class="${cls(r.avg_nf_t20)}">${sgn(r.avg_nf_t20,1)}</td>
+    <td>${r.inflow_win_t20!=null?r.inflow_win_t20.toFixed(0)+'%':'-'}</td>
+    <td class="${cls(r.avg_ex_t20)}">${sgn(r.avg_ex_t20)}</td>
+    <td>${r.ex_win_t20!=null?r.ex_win_t20.toFixed(0)+'%':'-'}</td>
+  </tr>`).join('');
+
+  $('#tbl-clus tbody').innerHTML = (DATA.clusters||[]).map(c=>{
+    const f = x => x ? `<span class="${cls(x.pct)}">${x.name} (${sgn(x.pct)}% / ${sgn(x.nf,1)}亿)</span>` : '-';
+    return `<tr>
+      <td><b>${fmtD(c.d)}</b></td>
+      <td class="pos">${sgn(c.nf,1)}</td>
+      <td class="pos">${sgn(c.nf300,1)}</td>
+      <td>${c.idx.toFixed(1)}</td>
+      <td>${f(c.top3_by_pct[0])}</td>
+      <td>${f(c.top3_by_pct[1])}</td>
+      <td>${f(c.top3_by_pct[2])}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderEtfs(){
+  $('#tbl-etf tbody').innerHTML = (DATA.etfs||[]).map(e=>`<tr>
+    <td>${e.code}</td><td>${e.name}</td><td>${e.sector_name}</td>
+    <td>${e.aum.toFixed(1)}</td>
+    <td class="${cls(e.d1)}">${sgn(e.d1,2)}</td>
+    <td class="${cls(e.d5)}">${sgn(e.d5,2)}</td>
+    <td class="${cls(e.d20)}">${sgn(e.d20,2)}</td>
+  </tr>`).join('');
+}
+
+function fetchLiveQuotes(){
+  const codes = (DATA.etfs||[]).map(e=>'sh'+e.code);
+  if(!codes.length) return;
+  const url = 'https://qt.gtimg.cn/q=' + codes.join(',');
+  fetch(url).then(r=>r.arrayBuffer()).then(buf=>{
+    const txt = new TextDecoder('gbk').decode(buf);
+    let snapTime = '';
+    txt.split(';').forEach(line=>{
+      const m = line.match(/v_sh(\d{6})="([^"]+)"/);
+      if(!m) return;
+      const p = m[2].split('~');
+      if(p.length < 38) return;
+      const price = parseFloat(p[3]) || 0;
+      const prev = parseFloat(p[4]) || 0;
+      const chg = parseFloat(p[32]) || (prev ? (price/prev-1)*100 : 0);
+      const amt = (parseFloat(p[37]) || 0) / 10000; // 万元 -> 亿元
+      if(p[30] && p[30].length >= 14) snapTime = p[30].slice(0,4)+'-'+p[30].slice(4,6)+'-'+p[30].slice(6,8)+' '+p[30].slice(8,10)+':'+p[30].slice(10,12)+':'+p[30].slice(12,14);
+      LIVE[m[1]] = {amt, chg, price};
+    });
+    const hhmm = snapTime ? snapTime.slice(11,16) : '';
+    const isClosed = hhmm >= '15:00' || hhmm < '09:15';
+    $('#q-time').textContent = snapTime ? `快照 ${snapTime}${isClosed?'（已收盘，显示放量倍数）':'（盘中累计，仅作参考）'}` : '已连接';
+    renderLive(isClosed);
+  }).catch(()=>{
+    $('#q-time').textContent = '腾讯行情直连受限或离线';
+  });
+}
+
+function renderLive(isClosed){
+  const bench = (DATA.amount_bench && DATA.amount_bench.by_sec) || {};
+  const secMap = {};
+  DATA.sectors.forEach(s=>{ secMap[s.id] = {...s, amt:0, wchg:0, wamt:0}; });
+  (DATA.etfs||[]).forEach(e=>{
+    const q = LIVE[e.code];
+    if(!q) return;
+    const s = secMap[e.sector_id];
+    if(!s) return;
+    s.amt += q.amt;
+    s.wchg += q.chg * (q.amt || 0.01);
+    s.wamt += (q.amt || 0.01);
+  });
+  let rows = Object.values(secMap).map(s=>{
+    const avg20 = bench[s.id] || 0;
+    const ratio = (isClosed && avg20 > 0) ? (s.amt / avg20) : null;
+    const chg = s.wamt > 0 ? s.wchg / s.wamt : 0;
+    return {...s, avg20, ratio, chg};
+  });
+  if(LIVE_CAT !== '全部') rows = rows.filter(r=>r.category === LIVE_CAT);
+  rows.sort((a,b)=>{
+    const va = a[LIVE_SORT] ?? -999, vb = b[LIVE_SORT] ?? -999;
+    return LIVE_ASC ? (va > vb ? 1 : -1) : (va < vb ? 1 : -1);
+  });
+  $('#tbl-live tbody').innerHTML = rows.map(r=>`<tr>
+    <td><b>${r.name}</b></td>
+    <td><span class="tag">${r.category}</span></td>
+    <td><b>${r.amt.toFixed(2)}</b></td>
+    <td class="mut">${r.avg20.toFixed(2)}</td>
+    <td>${r.ratio!=null ? `<b class="${r.ratio>=1.5?'pos':''}">${r.ratio.toFixed(2)}x</b>` : '<span class="mut">盘中</span>'}</td>
+    <td class="${cls(r.chg)}">${sgn(r.chg)}</td>
+    <td>${r.aum.toFixed(1)}</td>
+  </tr>`).join('');
+}
+
+function bindEvents(){
+  document.querySelectorAll('#tbl-sec thead th').forEach(th=>th.onclick=()=>{
+    const k = th.dataset.k;
+    if(SEC_SORT===k) SEC_ASC=!SEC_ASC; else {SEC_SORT=k; SEC_ASC=false;}
+    renderSectors();
+  });
+  document.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('[data-sort]').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    SEC_SORT = b.dataset.sort; SEC_ASC = false;
+    renderSectors();
+  });
+  document.querySelectorAll('#tbl-ev thead th').forEach(th=>th.onclick=()=>{
+    const k = th.dataset.k;
+    if(EV_SORT===k) EV_ASC=!EV_ASC; else {EV_SORT=k; EV_ASC=false;}
+    renderEventStudy();
+  });
+  document.querySelectorAll('#tbl-live thead th').forEach(th=>th.onclick=()=>{
+    const k = th.dataset.k;
+    if(LIVE_SORT===k) LIVE_ASC=!LIVE_ASC; else {LIVE_SORT=k; LIVE_ASC=false;}
+    renderLive(true);
+  });
+  document.querySelectorAll('#hm-tabs .btn').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('#hm-tabs .btn').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on'); HM_MODE = b.dataset.m; renderHeatmap();
+  });
+  $('#btn-etfs').onclick=()=>{
+    const box = $('#etf-box');
+    box.style.display = box.style.display==='none' ? 'block' : 'none';
+  };
+  const tip = $('#tip');
+  $('#tbl-hm').addEventListener('mousemove', e=>{
+    const td = e.target.closest('td[data-d]');
+    if(!td){ tip.style.display='none'; return; }
+    tip.style.display='block';
+    tip.style.left = (e.clientX+12)+'px';
+    tip.style.top = (e.clientY+12)+'px';
+    tip.innerHTML = `<b>${td.dataset.s}</b> (${fmtD(td.dataset.d)})<br/>净流入：${sgn(parseFloat(td.dataset.nf),2)} 亿<br/>占规模：${sgn(parseFloat(td.dataset.pct),2)}%`;
+  });
+  $('#tbl-hm').addEventListener('mouseleave', ()=> tip.style.display='none');
+}
+
+fetch('data.json?_=' + Date.now()).then(r=>r.json()).then(d=>{
+  DATA = d;
+  const cats = ['全部', ...new Set(d.sectors.map(s=>s.category))];
+  $('#cat-tabs').innerHTML = cats.map((c,i)=>`<button class="btn ${i===0?'on':''}" data-cat="${c}">${c}</button>`).join('');
+  document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('[data-cat]').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on'); LIVE_CAT = b.dataset.cat; renderLive(true);
+  });
+  renderHeader();
+  renderSectors();
+  renderHeatmap();
+  renderEventStudy();
+  renderEtfs();
+  bindEvents();
+  fetchLiveQuotes();
+  setInterval(fetchLiveQuotes, 15000);
+});
+</script>
+</body>
+</html>

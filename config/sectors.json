@@ -1,0 +1,90 @@
+{
+  "meta": {
+    "standard": "申万一级行业（沪市ETF代表篮子）",
+    "note": "仅纳入上交所上市的高流动性行业ETF以计算日频份额净流入；深交所无公开日频历史份额接口，故暂不计入净流入。",
+    "updated": "2026-12-15"
+  },
+  "sectors": [
+    {"id": "electronics", "name": "电子", "category": "TMT科技", "sz_note": "部分芯片/消费电子龙头在深市(159995等)", "etfs": [
+      {"code": "588170", "name": "科创半导"}, {"code": "588200", "name": "科创芯片"}, {"code": "512480", "name": "半导体"}, {"code": "512760", "name": "芯片ETF"}
+    ]},
+    {"id": "telecom", "name": "通信", "category": "TMT科技", "sz_note": "沪市代表性较强", "etfs": [
+      {"code": "515880", "name": "通信ETF"}, {"code": "515050", "name": "5GETF"}
+    ]},
+    {"id": "computer", "name": "计算机", "category": "TMT科技", "sz_note": "沪市代表性较强", "etfs": [
+      {"code": "515230", "name": "软件ETF"}, {"code": "515070", "name": "AI智能"}, {"code": "515980", "name": "人工智能"}
+    ]},
+    {"id": "media", "name": "传媒", "category": "TMT科技", "sz_note": "部分游戏ETF在深市(159869)", "etfs": [
+      {"code": "512980", "name": "传媒ETF"}, {"code": "516010", "name": "游戏ETF"}
+    ]},
+    {"id": "pharma", "name": "医药生物", "category": "大健康", "sz_note": "部分医药/中药在深市(159938等)", "etfs": [
+      {"code": "512170", "name": "医疗ETF"}, {"code": "512010", "name": "医药ETF"}, {"code": "515120", "name": "创新药"}
+    ]},
+    {"id": "nonbank", "name": "非银金融", "category": "大金融", "sz_note": "沪市券商ETF规模占绝对主导", "etfs": [
+      {"code": "512000", "name": "券商ETF"}, {"code": "512880", "name": "证券ETF"}, {"code": "512070", "name": "证券保险"}
+    ]},
+    {"id": "bank", "name": "银行", "category": "大金融", "sz_note": "沪市银行ETF为主力", "etfs": [
+      {"code": "512800", "name": "银行ETF"}, {"code": "515290", "name": "银行"}
+    ]},
+    {"id": "realestate", "name": "房地产", "category": "大金融", "sz_note": "沪市代表性较强", "etfs": [
+      {"code": "512200", "name": "地产ETF"}
+    ]},
+    {"id": "food_bev", "name": "食品饮料", "category": "大消费", "sz_note": "沪市酒ETF为全市场龙头", "etfs": [
+      {"code": "512690", "name": "酒ETF"}, {"code": "515170", "name": "食品饮料"}
+    ]},
+    {"id": "retail_cons", "name": "商贸零售(必选消费)", "category": "大消费", "sz_note": "主要消费龙头159928在深市，沪市以消费50/必选消费代表", "etfs": [
+      {"code": "515650", "name": "消费50"}, {"code": "510150", "name": "消费ETF"}, {"code": "512600", "name": "必选消费"}
+    ]},
+    {"id": "appliance", "name": "家用电器", "category": "大消费", "sz_note": "部分家电ETF在深市(159996)", "etfs": [
+      {"code": "560880", "name": "家电基金"}, {"code": "561270", "name": "家电龙头"}
+    ]},
+    {"id": "auto", "name": "汽车", "category": "中游制造", "sz_note": "部分新能车在深市(159806)", "etfs": [
+      {"code": "515030", "name": "新汽车"}, {"code": "516110", "name": "汽车ETF"}
+    ]},
+    {"id": "power_equip", "name": "电力设备", "category": "中游制造", "sz_note": "光伏/电网在沪市主导，部分电池在深市(159755)", "etfs": [
+      {"code": "515790", "name": "光伏ETF"}, {"code": "561910", "name": "电池ETF"}, {"code": "561380", "name": "电网ETF"}
+    ]},
+    {"id": "machinery", "name": "机械设备", "category": "中游制造", "sz_note": "机器人/工程机械在沪市规模较大", "etfs": [
+      {"code": "562500", "name": "机器人"}, {"code": "560280", "name": "工程机械"}, {"code": "515970", "name": "华夏机械"}
+    ]},
+    {"id": "defense", "name": "国防军工", "category": "中游制造", "sz_note": "沪市军工ETF为主力", "etfs": [
+      {"code": "512710", "name": "军工龙头"}, {"code": "512660", "name": "军工ETF"}, {"code": "512670", "name": "国防ETF"}
+    ]},
+    {"id": "nonferrous", "name": "有色金属", "category": "周期资源", "sz_note": "沪市有色/稀土规模占主导", "etfs": [
+      {"code": "512400", "name": "有色ETF"}, {"code": "562800", "name": "稀有金属"}, {"code": "516150", "name": "稀土基金"}
+    ]},
+    {"id": "chemicals", "name": "基础化工", "category": "周期资源", "sz_note": "沪市化工ETF占主导", "etfs": [
+      {"code": "516120", "name": "化工50"}, {"code": "516020", "name": "化工ETF"}
+    ]},
+    {"id": "coal", "name": "煤炭", "category": "周期资源", "sz_note": "515220为全市场绝对龙头", "etfs": [
+      {"code": "515220", "name": "煤炭ETF"}
+    ]},
+    {"id": "petro", "name": "石油石化", "category": "周期资源", "sz_note": "部分油气ETF在深市(159697)", "etfs": [
+      {"code": "561360", "name": "石油ETF"}, {"code": "516570", "name": "石化ETF"}
+    ]},
+    {"id": "steel", "name": "钢铁", "category": "周期资源", "sz_note": "515210为全市场唯一大盘钢铁ETF", "etfs": [
+      {"code": "515210", "name": "钢铁ETF"}
+    ]},
+    {"id": "materials", "name": "建筑材料", "category": "周期资源", "sz_note": "部分建材在深市(159745)", "etfs": [
+      {"code": "516750", "name": "建材ETF"}
+    ]},
+    {"id": "construction", "name": "建筑装饰", "category": "基建公用", "sz_note": "基建50为沪市代表", "etfs": [
+      {"code": "516970", "name": "基建50"}, {"code": "516950", "name": "基建ETF"}
+    ]},
+    {"id": "utilities", "name": "公用事业", "category": "基建公用", "sz_note": "部分电力在深市(159611)", "etfs": [
+      {"code": "561560", "name": "电力ETF"}, {"code": "562960", "name": "绿色电力"}
+    ]},
+    {"id": "transport", "name": "交通运输", "category": "基建公用", "sz_note": "规模偏小，关注相对变动率", "etfs": [
+      {"code": "516910", "name": "物流ETF"}, {"code": "561320", "name": "交运ETF"}
+    ]},
+    {"id": "agri", "name": "农林牧渔", "category": "大消费", "sz_note": "部分养殖ETF在深市(159865)", "etfs": [
+      {"code": "516670", "name": "畜牧养殖"}, {"code": "516760", "name": "养殖ETF"}
+    ]},
+    {"id": "soc_svc", "name": "社会服务", "category": "大消费", "sz_note": "部分旅游ETF在深市(159766)", "etfs": [
+      {"code": "562510", "name": "旅游ETF"}
+    ]},
+    {"id": "env", "name": "环保", "category": "基建公用", "sz_note": "规模偏小，关注相对变动率", "etfs": [
+      {"code": "512580", "name": "环保ETF"}
+    ]}
+  ]
+}
