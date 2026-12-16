@@ -631,7 +631,7 @@ def build_analytics(sectors, shares, nav, idx, nt_sig, sec_fmv):
                 fmv_d = fmv_now * (c_d / c_now)
                 if fmv_d > 1:
                     pen_v = round(aum_v / fmv_d * 100.0, 3)
-            pts.append([pen_v, round(aum_v, 1), round(cum_nf, 2)])
+            pts.append([pen_v, round(aum_v, 1), round(cum_nf, 2), round(c_d, 2) if c_d else None])
         curves_by_sec[sid] = pts
 
     return {

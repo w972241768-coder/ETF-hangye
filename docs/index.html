@@ -80,7 +80,22 @@ tr.active-sec td{background:rgba(88,166,255,.12)!important}
       <h1>申万一级行业 ETF · 资金流向与国家队联动看板</h1>
       <div class="sub">复用上交所官方日频份额 + 新浪前复权日线 + 腾讯盘中实时行情 · <a href="https://w972241768-coder.github.io/national-team/" target="_blank">国家队宽基看板 ↗</a></div>
     </div>
-    <div class="badges" id="badges"></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+      <div class="badges" id="badges"></div>
+      <div class="tabs">
+        <button class="btn" onclick="fetchLiveQuotes()">手动刷新行情</button>
+        <button class="btn" onclick="location.reload()">强制更新页面</button>
+        <button class="btn on" onclick="toggleWfPanel()">☁️ 重算数据</button>
+      </div>
+    </div>
+  </div>
+  <div id="wf-panel" class="card" style="display:none;margin-bottom:14px">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px">
+      <span>GitHub Token（仅存本机浏览器，与国家队看板共用）：</span>
+      <input id="wf-tok" type="password" placeholder="ghp_..." style="background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:4px 8px;width:220px"/>
+      <button class="btn on" onclick="saveRunWf()">保存并同步重算（行业+国家队）</button>
+      <span id="wf-st" class="mut"></span>
+    </div>
   </div>
 
   <div class="kpis" id="kpis"></div>
@@ -152,7 +167,7 @@ tr.active-sec td{background:rgba(88,166,255,.12)!important}
     </div>
     <div class="grid2">
       <div class="svg-box">
-        <div class="svg-t"><span><b>图 A · 行业穿透率走势</b>（沪市 ETF 规模 ÷ 行业流通市值 %）</span><span id="c-pen-val" class="mut"></span></div>
+        <div class="svg-t"><span><b>图 A · 行业穿透率 vs 行业走势</b>（<span style="color:#58a6ff">蓝线穿透率%</span> · <span style="color:#d29922">橙线行业指数%</span>）</span><span id="c-pen-val" class="mut"></span></div>
         <div id="svg-pen"></div>
       </div>
       <div class="svg-box">
@@ -355,7 +370,7 @@ function selectSector(sid){
 function drawSvgChart(elId, pts, days, ntMarks, mode){
   const el = $(elId);
   if(!el || !pts || !pts.length) return;
-  const W = 620, H = 220, P = {l:46, r:14, t:14, b:24};
+  const W = 620, H = 220, P = {l:46, r:44, t:14, b:24};
   const iw = W - P.l - P.r, ih = H - P.t - P.b;
   const vals = pts.map(p => mode==='pen' ? p[0] : p[2]).filter(v => v != null);
   if(!vals.length){ el.innerHTML = '<div class="mut" style="padding:40px;text-align:center">暂无曲线数据</div>'; return; }
@@ -367,6 +382,29 @@ function drawSvgChart(elId, pts, days, ntMarks, mode){
 
   const X = i => P.l + (i / Math.max(1, pts.length - 1)) * iw;
   const Y = v => P.t + ih - ((v - minV) / (maxV - minV)) * ih;
+
+  // 行业指数走势（右轴，相对窗口起点涨跌幅 %）
+  const baseIdx = (pts.find(p => p[3] != null) || [])[3];
+  const idxRets = pts.map(p => (baseIdx && p[3] != null) ? ((p[3] / baseIdx - 1) * 100) : null);
+  const validIdxR = idxRets.filter(v => v != null);
+  let idxPath = '', rightAxis = '';
+  if(mode === 'pen' && validIdxR.length > 5){
+    let iMin = Math.min(...validIdxR), iMax = Math.max(...validIdxR);
+    if(iMax - iMin < 1e-6){ iMax += 1; iMin -= 1; }
+    const iPad = (iMax - iMin) * 0.08;
+    iMin -= iPad; iMax += iPad;
+    const Yr = v => P.t + ih - ((v - iMin) / (iMax - iMin)) * ih;
+    pts.forEach((p,i)=>{
+      const v = idxRets[i];
+      if(v == null) return;
+      idxPath += (idxPath ? 'L' : 'M') + X(i).toFixed(1) + ',' + Yr(v).toFixed(1);
+    });
+    for(let k=0;k<=4;k+=2){
+      const v = iMin + (iMax - iMin) * k / 4;
+      const y = Yr(v).toFixed(1);
+      rightAxis += `<text x="${W-P.r+5}" y="${+y+4}" text-anchor="start" fill="#d29922" font-size="10">${v>=0?'+':''}${v.toFixed(0)}%</text>`;
+    }
+  }
 
   let grid = '';
   for(let k=0;k<=4;k++){
@@ -417,7 +455,8 @@ function drawSvgChart(elId, pts, days, ntMarks, mode){
   ).join('');
 
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" data-mode="${mode}">
-    ${grid}${zeroLine}${bars}${marks}
+    ${grid}${rightAxis}${zeroLine}${bars}${marks}
+    ${idxPath?`<path d="${idxPath}" fill="none" stroke="#d29922" stroke-width="1.5" stroke-opacity="0.9"/>`:''}
     <path d="${dPath}" fill="none" stroke="${strokeCol}" stroke-width="1.8"/>
     ${xTicks}
     <line class="ch-x" x1="0" y1="${P.t}" x2="0" y2="${H-P.b}" stroke="#8b9bb0" stroke-opacity="0" stroke-dasharray="2,2"/>
@@ -435,10 +474,11 @@ function drawSvgChart(elId, pts, days, ntMarks, mode){
     const cx = X(idx).toFixed(1);
     chx.setAttribute('x1', cx); chx.setAttribute('x2', cx); chx.setAttribute('stroke-opacity', '0.6');
     const pt = pts[idx];
+    const ir = idxRets[idx];
     const ntHit = (ntMarks||[]).find(m=>m.d===days[idx]);
     tip.style.display = 'block';
     tip.style.left = (e.clientX+12)+'px'; tip.style.top = (e.clientY+12)+'px';
-    tip.innerHTML = `<b>${fmtD(days[idx])}</b>${ntHit?` <span class="pos">[国家队进场 ${sgn(ntHit.nf,0)}亿]</span>`:''}<br/>穿透率：${pt[0]!=null?pt[0].toFixed(2)+'%':'-'}<br/>ETF规模：${pt[1].toFixed(1)} 亿<br/>250日累计净流入：${sgn(pt[2],2)} 亿`;
+    tip.innerHTML = `<b>${fmtD(days[idx])}</b>${ntHit?` <span class="pos">[国家队进场 ${sgn(ntHit.nf,0)}亿]</span>`:''}<br/>穿透率：${pt[0]!=null?pt[0].toFixed(2)+'%':'-'}<br/>${pt[3]!=null?`行业指数：${pt[3].toFixed(1)} (${sgn(ir,2)}%)<br/>`:''}ETF规模：${pt[1].toFixed(1)} 亿<br/>250日累计净流入：${sgn(pt[2],2)} 亿`;
   });
   hit.addEventListener('mouseleave', ()=>{ chx.setAttribute('stroke-opacity','0'); tip.style.display='none'; });
 }
@@ -633,6 +673,51 @@ function bindEvents(){
     tip.innerHTML = `<b>${td.dataset.s}</b> (${fmtD(td.dataset.d)})<br/>净流入：${sgn(parseFloat(td.dataset.nf),2)} 亿<br/>占规模：${sgn(parseFloat(td.dataset.pct),2)}%`;
   });
   $('#tbl-hm').addEventListener('mouseleave', ()=> tip.style.display='none');
+}
+
+function toggleWfPanel(){
+  const p = $('#wf-panel');
+  p.style.display = p.style.display === 'none' ? 'block' : 'none';
+  if(p.style.display === 'block' && !$('#wf-tok').value){
+    $('#wf-tok').value = localStorage.getItem('ntGhToken') || '';
+  }
+}
+function pollWfGen(){
+  fetch('state.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(s=>{
+    const baseGen = s.gen || '';
+    const t0 = Date.now(); let done = false;
+    const tk = setInterval(()=>{
+      if(done) return;
+      const sec = Math.round((Date.now()-t0)/1000);
+      $('#wf-st').textContent = `⏳ 云端计算中（已用 ${sec} 秒）…`;
+      if(sec>=200){ done=true; clearInterval(tk); clearInterval(chk); $('#wf-st').textContent='⚠️ 超时，请稍后手动刷新'; }
+    },1000);
+    const chk = setInterval(()=>{
+      if(done || Date.now()-t0<30000) return;
+      fetch('state.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{
+        if(done || !j.gen || j.gen===baseGen) return;
+        done=true; clearInterval(tk); clearInterval(chk);
+        $('#wf-st').textContent = `✅ 已更新（${j.gen}），正在刷新…`;
+        setTimeout(()=>location.reload(),800);
+      }).catch(()=>{});
+    },10000);
+  }).catch(()=>{});
+}
+function saveRunWf(){
+  const t = ($('#wf-tok').value||'').trim() || localStorage.getItem('ntGhToken') || '';
+  if(!t){ $('#wf-st').textContent='请先粘贴 GitHub Token（需 repo 权限）'; return; }
+  localStorage.setItem('ntGhToken', t);
+  $('#wf-st').textContent = '正在同步触发行业与国家队看板重算…';
+  const hdr = {'Authorization':'token '+t,'Accept':'application/vnd.github+json','Content-Type':'application/json'};
+  const p1 = fetch('https://api.github.com/repos/w972241768-coder/ETF-hangye/actions/workflows/update.yml/dispatches',{method:'POST',headers:hdr,body:JSON.stringify({ref:'main'})});
+  const p2 = fetch('https://api.github.com/repos/w972241768-coder/national-team/actions/workflows/update.yml/dispatches',{method:'POST',headers:hdr,body:JSON.stringify({ref:'main'})});
+  Promise.all([p1,p2]).then(([r1,r2])=>{
+    if(r1.status===204){
+      $('#wf-st').textContent = r2.status===204 ? '✅ 已同步触发行业+国家队双看板重算，等待云端完成…' : '✅ 行业看板已触发（国家队返回 '+r2.status+'），等待云端完成…';
+      pollWfGen();
+    }else if(r1.status===401||r1.status===403){ $('#wf-st').textContent='❌ Token 无效或无 repo 权限'; }
+    else{ $('#wf-st').textContent='⚠️ 返回 '+r1.status+'，请到 Actions 页确认'; }
+  }).catch(()=>{ $('#wf-st').textContent='❌ 网络/CORS 受限，请到 GitHub Actions 手动触发'; });
 }
 
 fetch('data.json?_=' + Date.now()).then(r=>r.json()).then(d=>{
