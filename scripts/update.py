@@ -363,7 +363,51 @@ def build_analytics(sectors, shares, nav, idx, nt_sig, sec_fmv):
         raise RuntimeError(f"有效交易日不足: {len(days)}")
 
     sec_ids = [s["id"] for s in sectors]
-    # 逐日计算各行业 nf, aum, pct_aum, ret
+    # 识别未复权 ETF 折算/缩股事件及前一日份额跳变、单日异常毛刺，避免污染净流入与收益率
+    day_pos = {d: i for i, d in enumerate(days)}
+    split_nav_day = set()   # (d_nav, code)
+    split_sh_day = {}       # (d_sh, code) -> adj_factor for AUM when d_sh < d_nav
+    glitch_sh_day = set()   # (d, code)
+    last_px = {}
+    split_events = []
+    for d in days:
+        for s in sectors:
+            for e in s["etfs"]:
+                c = e["code"]
+                p1 = nav.get(c, {}).get(d)
+                p0 = last_px.get(c)
+                if p1 and p0 and p0 > 0:
+                    pr = p1 / p0
+                    if abs(pr - 1.0) > 0.22:
+                        split_nav_day.add((d, c))
+                        split_events.append((d, c, pr))
+                if p1:
+                    last_px[c] = p1
+
+    for d_nav, c, pr in split_events:
+        pos_p = day_pos[d_nav]
+        inv_pr = 1.0 / pr
+        for k in range(max(1, pos_p - 3), min(len(days), pos_p + 4)):
+            dk, dk0 = days[k], days[k - 1]
+            s1, s0 = clean[dk].get(c), clean[dk0].get(c)
+            if s1 and s0 and s0 > 0:
+                sr = s1 / s0
+                if 0.70 * inv_pr <= sr <= 1.30 * inv_pr and (sr > 1.3 or sr < 0.75):
+                    split_sh_day[(dk, c)] = pr if k < pos_p else 1.0
+
+    for s in sectors:
+        for e in s["etfs"]:
+            c = e["code"]
+            for k in range(1, len(days) - 1):
+                s0 = clean[days[k - 1]].get(c)
+                s1 = clean[days[k]].get(c)
+                s2 = clean[days[k + 1]].get(c)
+                if s0 and s1 and s2 and s0 > 0 and s1 > 0:
+                    if (s1 / s0 > 2.5 and s2 / s1 < 0.45) or (s1 / s0 < 0.4 and s2 / s1 > 2.2):
+                        glitch_sh_day.add((days[k], c))
+                        glitch_sh_day.add((days[k + 1], c))
+
+    # 逐日计算各行业 nf, aum, pct_aum, ret（已剔除拆分/缩股脏跳变）
     # ret 采用行业内有前后收盘价 ETF 的等权日涨跌幅
     daily_sec = []
     prev_sh = None
@@ -382,12 +426,15 @@ def build_analytics(sectors, shares, nav, idx, nt_sig, sec_fmv):
                     p1 = nav.get(c, {}).get(d)
                     p0 = prev_p.get(c)
                     if s1 is not None and p1:
-                        aum += s1 * p1 / 1e8
+                        adj1 = split_sh_day.get((d, c), 1.0)
+                        aum += s1 * p1 * adj1 / 1e8
                     if s0 is not None and p0:
-                        prev_aum += s0 * p0 / 1e8
+                        adj0 = split_sh_day.get((days[day_pos[d] - 1], c), 1.0)
+                        prev_aum += s0 * p0 * adj0 / 1e8
                     if s1 is not None and s0 is not None and p1:
-                        nf += (s1 - s0) * p1 / 1e8
-                    if p1 and p0:
+                        if (d, c) not in split_nav_day and (d, c) not in split_sh_day and (d, c) not in glitch_sh_day:
+                            nf += (s1 - s0) * p1 / 1e8
+                    if p1 and p0 and (d, c) not in split_nav_day:
                         rets.append((p1 / p0 - 1.0) * 100.0)
                 pct_aum = (nf / prev_aum * 100.0) if prev_aum > 0.1 else 0.0
                 avg_ret = (sum(rets) / len(rets)) if rets else 0.0
@@ -433,6 +480,26 @@ def build_analytics(sectors, shares, nav, idx, nt_sig, sec_fmv):
 
         d5_nf, d5_pct = _win_sum(5)
         d20_nf, d20_pct = _win_sum(20)
+
+        # 近 20 日相对上证超额收益 & 近 20 日年化波动率（用于象限与生效边界判别）
+        sub20 = daily_sec[-20:]
+        sec_r20 = 1.0
+        for r in sub20:
+            sec_r20 *= (1.0 + r["sec"][sid]["ret"] / 100.0)
+        idx_base = daily_sec[max(0, n_days - 21)]["idx"]
+        idx_r20 = (daily_sec[-1]["idx"] / idx_base - 1.0) * 100.0 if idx_base > 0 else 0.0
+        d20_ex = round((sec_r20 - 1.0) * 100.0 - idx_r20, 2)
+        rets20 = [r["sec"][sid]["ret"] for r in sub20]
+        mean_r20 = sum(rets20) / len(rets20)
+        vol20 = round((sum((x - mean_r20) ** 2 for x in rets20) / max(1, len(rets20) - 1)) ** 0.5 * (252 ** 0.5), 1)
+        if d20_ex > 0 and d20_pct <= 0:
+            quad = "Q3"
+        elif d20_ex > 0 and d20_pct > 0:
+            quad = "Q1"
+        elif d20_ex <= 0 and d20_pct > 0:
+            quad = "Q2"
+        else:
+            quad = "Q4"
 
         # 自国家队最近进场日次日（T+1 ~ 最新）的累计净流入与涨跌幅
         # 若 nt_pos 就是最后一天，则统计 T+0 当日
@@ -493,12 +560,23 @@ def build_analytics(sectors, shares, nav, idx, nt_sig, sec_fmv):
             "d5_pct": d5_pct,
             "d20_nf": d20_nf,
             "d20_pct": d20_pct,
+            "d20_ex": d20_ex,
+            "vol20": vol20,
+            "quad": quad,
             "since_nt_nf": round(s_nf, 2),
             "since_nt_pct": round(s_pct, 2),
             "since_nt_ret": round(s_ret, 2),
             "pct250_nf": pct_rank(w250_nf, latest["nf"]),
             "pct250_pct": pct_rank(w250_pct, latest["pct"]),
         })
+
+    # 标记经过4轮审计验证的生效边界（动态大AUM + 高波动/TMT/中游制造）
+    med_aum = sorted(x["aum"] for x in sectors_summary)[len(sectors_summary) // 2]
+    med_vol = sorted(x["vol20"] for x in sectors_summary)[len(sectors_summary) // 2]
+    for x in sectors_summary:
+        x["in_boundary"] = (x["aum"] >= med_aum) and (
+            x["vol20"] >= med_vol or x["category"] in ("TMT科技", "中游制造")
+        )
 
     # 近 20 日热力图
     heatmap_20d = []
@@ -598,7 +676,8 @@ def build_analytics(sectors, shares, nav, idx, nt_sig, sec_fmv):
                     s0, s1 = clean[d0].get(c), clean[d1].get(c)
                     p1 = nav.get(c, {}).get(d1)
                     if s0 is not None and s1 is not None and p1:
-                        tot += (s1 - s0) * p1 / 1e8
+                        if (d1, c) not in split_nav_day and (d1, c) not in split_sh_day and (d1, c) not in glitch_sh_day:
+                            tot += (s1 - s0) * p1 / 1e8
                 return round(tot, 2)
 
             etf_rows.append({

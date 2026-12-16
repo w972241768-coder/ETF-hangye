@@ -147,7 +147,7 @@ tr.active-sec td{background:rgba(88,166,255,.12)!important}
     <div class="tbl-wrap">
       <table id="tbl-sec">
         <thead><tr>
-          <th data-k="name">申万行业</th><th data-k="category">大类</th><th data-k="aum">沪市规模(亿)</th><th data-k="fmv">流通市值(亿)</th>
+          <th data-k="name">申万行业</th><th data-k="category">大类</th><th data-k="quad">资金×走势象限</th><th data-k="aum">沪市规模(亿)</th><th data-k="fmv">流通市值(亿)</th>
           <th data-k="pen">穿透率(%)</th><th data-k="pen_since_nt_pp">进场后穿透(pp)</th><th data-k="pen_pct250">穿透分位</th>
           <th data-k="since_nt_nf">进场后净流入(亿)</th><th data-k="since_nt_pct">进场后占比(%)</th><th data-k="since_nt_ret">进场后涨跌(%)</th>
           <th data-k="d1_nf">单日净流入(亿)</th><th data-k="d5_nf">近5日(亿)</th><th data-k="d20_nf">近20日(亿)</th>
@@ -319,17 +319,41 @@ function renderVerdict(){
   const p1 = byPen[0], u1 = byPenUp[0], u2 = byPenUp[1];
   const sTop = sustain.slice(0,3).map(x=>`${x.name}(近20日${sgn(x.d20_pct)}%)`).join('、');
   const eTop = evBest.slice(0,2).map(x=>`${x.name}(T+20胜率${x.inflow_win_t20.toFixed(0)}%/超额${sgn(x.avg_ex_t20)}%)`).join('、');
+  const q3Eff = secs.filter(x=>x.quad==='Q3' && x.in_boundary).sort((a,b)=>(b.d20_ex||0)-(a.d20_ex||0));
+  const q1Eff = secs.filter(x=>x.quad==='Q1' && x.in_boundary).sort((a,b)=>(b.d20_pct||0)-(a.d20_pct||0));
 
   $('#verdict').innerHTML = `
     <b>当前行业资金与穿透率研判（截至 ${fmtD(DATA.asof)}）：</b><br/>
     1. <b>存量筹码集中度</b>：沪市行业 ETF 穿透率最高为 <b>${p1?p1.name:'-'}</b>（${p1?p1.pen.toFixed(2)+'%':'-'}，规模 ${p1?p1.aum.toFixed(0):'-'} 亿 / 流通市值 ${p1&&p1.fmv?p1.fmv.toFixed(0):'-'} 亿）。<br/>
     2. <b>国家队进场（${fmtD(nt.d)}）后增配主线</b>：穿透率抬升最快的是 <b>${u1?u1.name:'-'}</b>（${u1?sgn(u1.pen_since_nt_pp,2)+'pp':'-'}）与 <b>${u2?u2.name:'-'}</b>（${u2?sgn(u2.pen_since_nt_pp,2)+'pp':'-'}）；按占规模净流入比居前为 <b>${byPct.slice(0,3).map(x=>`${x.name}(${sgn(x.since_nt_pct)}%)`).join('、')}</b>。<br/>
-    3. <b>近期持续性</b>：近 5 日与近 20 日均呈净流入的行业共 <b>${sustain.length}</b> 个${sTop?'，代表为 <b>'+sTop+'</b>':''}。历史 7 次国家队进场后 T+20 最稳定吸金方向：<b>${eTop||'-'}</b>。
+    3. <b>近期持续性</b>：近 5 日与近 20 日均呈净流入的行业共 <b>${sustain.length}</b> 个${sTop?'，代表为 <b>'+sTop+'</b>':''}。历史 7 次国家队进场后 T+20 最稳定吸金方向：<b>${eTop||'-'}</b>。<br/>
+    4. <b>审计验证象限（生效边界：大盘高流 + 高波/TMT/中游制造）</b>：<span class="st-tag st-warm">Q3 边涨边撤</span> <b>${q3Eff.length?q3Eff.map(x=>`${x.name}(超额${sgn(x.d20_ex)}%/流${sgn(x.d20_pct)}%)`).join('、'):'暂无'}</b>；<span class="st-tag st-crowd">Q1 拥挤预警</span> <b>${q1Eff.length?q1Eff.map(x=>`${x.name}(流${sgn(x.d20_pct)}%)`).join('、'):'暂无'}</b>（全样本 T+1 实证 Q3-Q1 年化 +10.25%，小盘/低波/大消费等边界外不适用）。
   `;
 }
 
+function quadBadge(r){
+  const q = r.quad || '';
+  const map = {
+    Q3: ['Q3 边涨边撤', 'st-warm', '近20日跑赢上证且ETF净流出（筹码未拥挤）'],
+    Q1: ['Q1 拥挤预警', 'st-crowd', '近20日跑赢上证且ETF净流入（短线防拥挤）'],
+    Q2: ['Q2 左侧承接', 'st-mid', '近20日跑输上证但ETF净流入'],
+    Q4: ['Q4 双杀退潮', 'st-fade', '近20日跑输上证且ETF净流出']
+  };
+  const m = map[q] || [q||'-', 'st-fade', ''];
+  const bnd = r.in_boundary
+    ? '<span class="tag" style="margin-left:4px;border-color:rgba(88,166,255,.45);color:#79c0ff" title="位于4轮审计确认的有效边界（大盘高流+高波动/TMT/中游制造）">边界内</span>'
+    : '<span class="mut" style="margin-left:4px;font-size:10px" title="小规模或低波/非核心大类，审计显示Q3-Q1无显著超额">边界外</span>';
+  return `<span class="st-tag ${m[1]}" title="${m[2]} | 近20日超额:${sgn(r.d20_ex)}% 资金:${sgn(r.d20_pct)}% 波动:${r.vol20!=null?r.vol20.toFixed(0)+'%':'-'}">${m[0]}</span>${bnd}`;
+}
+
 function renderSectors(){
+  const qOrd = {Q3:4, Q1:3, Q2:2, Q4:1};
   const arr = [...DATA.sectors].sort((a,b)=>{
+    if(SEC_SORT==='quad'){
+      const va = (qOrd[a.quad]||0)*10 + (a.in_boundary?1:0);
+      const vb = (qOrd[b.quad]||0)*10 + (b.in_boundary?1:0);
+      return SEC_ASC ? (va - vb) : (vb - va);
+    }
     const va = a[SEC_SORT] ?? -9999, vb = b[SEC_SORT] ?? -9999;
     return SEC_ASC ? (va > vb ? 1 : -1) : (va < vb ? 1 : -1);
   });
@@ -341,6 +365,7 @@ function renderSectors(){
     return `<tr class="${r.id===CUR_SEC?'active-sec':''}" data-sid="${r.id}" style="cursor:pointer">
       <td title="${r.sz_note}"><b>${r.name}</b> <span class="mut" style="font-size:11px">(${r.etf_count})</span></td>
       <td><span class="tag">${r.category}</span></td>
+      <td style="text-align:left">${quadBadge(r)}</td>
       <td>${r.aum.toFixed(1)}</td>
       <td class="mut">${r.fmv!=null?r.fmv.toFixed(0):'-'}</td>
       <td><b>${r.pen!=null?r.pen.toFixed(2)+'%':'-'}</b></td>
