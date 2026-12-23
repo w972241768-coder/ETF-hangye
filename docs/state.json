@@ -1,23 +1,21 @@
 {
-  "gen": "2026-12-23T06:28:26Z",
-  "asof": "20261221",
-  "days": 1688,
+  "gen": "2026-12-23T11:48:45Z",
+  "asof": "20261222",
+  "days": 1689,
   "sectors": 27,
   "etfs": 58,
-  "new_shares": 0,
+  "new_shares": 1,
   "nt_latest": {
     "d": "20261015",
     "nf": 323.7,
     "nf300": 228.7,
-    "days_since": 47,
+    "days_since": 48,
     "cluster_count": 7
   },
   "sse_probe": {
-    "ok": false,
-    "date": "2026-12-21",
-    "error": "ConnectionError: ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))"
+    "ok": true,
+    "date": "2026-12-22",
+    "rows": 948
   },
-  "warnings": [
-    "上交所 2/2 天请求失败，保持基线：20261222,20261223"
-  ]
+  "warnings": []
 }
