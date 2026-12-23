@@ -1,5 +1,5 @@
 {
-  "gen": "2026-12-22T12:00:19Z",
+  "gen": "2026-12-23T06:28:26Z",
   "asof": "20261221",
   "days": 1688,
   "sectors": 27,
@@ -13,9 +13,11 @@
     "cluster_count": 7
   },
   "sse_probe": {
-    "ok": true,
+    "ok": false,
     "date": "2026-12-21",
-    "rows": 948
+    "error": "ConnectionError: ('Connection aborted.', ConnectionResetError(104, 'Connection reset by peer'))"
   },
-  "warnings": []
+  "warnings": [
+    "上交所 2/2 天请求失败，保持基线：20261222,20261223"
+  ]
 }
