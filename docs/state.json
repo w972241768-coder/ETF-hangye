@@ -1,24 +1,21 @@
 {
-  "gen": "2026-12-25T06:53:54Z",
-  "asof": "20261223",
-  "days": 1690,
+  "gen": "2026-12-25T11:45:42Z",
+  "asof": "20261224",
+  "days": 1691,
   "sectors": 27,
   "etfs": 58,
-  "new_shares": 0,
+  "new_shares": 1,
   "nt_latest": {
     "d": "20261015",
     "nf": 323.7,
     "nf300": 228.7,
-    "days_since": 49,
+    "days_since": 50,
     "cluster_count": 7
   },
   "sse_probe": {
-    "ok": false,
-    "date": "2026-12-23",
-    "error": "HTTPError: 403 Client Error: Forbidden for url: https://query.sse.com.cn/commonQuery.do?isPagination=true&pageH"
+    "ok": true,
+    "date": "2026-12-24",
+    "rows": 951
   },
-  "warnings": [
-    "上交所 2/2 天请求失败，保持基线：20261224,20261225",
-    "东财行业流通市值仅抓到 9/27 个，部分沿用缓存"
-  ]
+  "warnings": []
 }
