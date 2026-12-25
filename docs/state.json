@@ -1,5 +1,5 @@
 {
-  "gen": "2026-12-24T11:53:43Z",
+  "gen": "2026-12-25T06:53:54Z",
   "asof": "20261223",
   "days": 1690,
   "sectors": 27,
@@ -13,9 +13,12 @@
     "cluster_count": 7
   },
   "sse_probe": {
-    "ok": true,
+    "ok": false,
     "date": "2026-12-23",
-    "rows": 948
+    "error": "HTTPError: 403 Client Error: Forbidden for url: https://query.sse.com.cn/commonQuery.do?isPagination=true&pageH"
   },
-  "warnings": []
+  "warnings": [
+    "上交所 2/2 天请求失败，保持基线：20261224,20261225",
+    "东财行业流通市值仅抓到 9/27 个，部分沿用缓存"
+  ]
 }
