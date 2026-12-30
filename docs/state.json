@@ -1,21 +1,21 @@
 {
-  "gen": "2026-12-29T12:59:14Z",
-  "asof": "20261228",
-  "days": 1693,
+  "gen": "2026-12-30T07:07:31Z",
+  "asof": "20261229",
+  "days": 1694,
   "sectors": 27,
   "etfs": 58,
-  "new_shares": 0,
+  "new_shares": 1,
   "nt_latest": {
     "d": "20261015",
     "nf": 323.7,
     "nf300": 228.7,
-    "days_since": 52,
+    "days_since": 53,
     "cluster_count": 7
   },
   "sse_probe": {
     "ok": true,
-    "date": "2026-12-28",
-    "rows": 954
+    "date": "2026-12-29",
+    "rows": 955
   },
   "warnings": []
 }
